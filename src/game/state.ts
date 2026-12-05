@@ -1,0 +1,121 @@
+import type { FileMap } from '../engine/types';
+import type { SeenStore } from './sage';
+
+export interface TimelineEvent {
+  t: number; // ms since the trial started (active time)
+  text: string;
+}
+
+export interface Report {
+  trialId: string;
+  cleared: boolean;
+  shippedAt: number;
+  elapsedMs: number;
+  lines: string[];
+  score: number;
+}
+
+export interface LastRun {
+  flux: number;
+  maxTestFlux: number;
+  fluxBudget: number;
+  aether: number;
+  aetherBudget: number;
+  passed: number;
+  failed: number;
+}
+
+export interface TrialProgress {
+  files: FileMap;
+  elapsedMs: number;
+  events: TimelineEvent[];
+  focus: number;
+  hintsUsed: number;
+  commands: number;
+  opened: Record<string, number>;
+  proven: string[];
+  fixed: string[];
+  regressions: string[];
+  lastRun?: LastRun;
+  /** Explore trials: passphrase parts noticed. Predict trials: whether a prediction was made. */
+  predicted?: boolean;
+  predictAttempts?: number;
+  unlocked?: boolean;
+  testsWritten: number;
+  reproduced: number;
+  failedRuns: number;
+  report?: Report;
+  cleared: boolean;
+}
+
+export interface GameState {
+  version: 1;
+  activeTrial: string | null;
+  progress: Record<string, TrialProgress>;
+  sageSeen: SeenStore;
+  visits: number;
+}
+
+const STORAGE_KEY = 'devtrials:v1';
+export const STARTING_FOCUS = 10;
+
+export function newProgress(files: FileMap): TrialProgress {
+  return {
+    files: { ...files },
+    elapsedMs: 0,
+    events: [],
+    focus: STARTING_FOCUS,
+    hintsUsed: 0,
+    commands: 0,
+    opened: {},
+    proven: [],
+    fixed: [],
+    regressions: [],
+    testsWritten: 0,
+    reproduced: 0,
+    failedRuns: 0,
+    cleared: false,
+  };
+}
+
+function freshState(): GameState {
+  return { version: 1, activeTrial: null, progress: {}, sageSeen: {}, visits: 0 };
+}
+
+export function loadState(): GameState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return freshState();
+    const parsed = JSON.parse(raw) as GameState;
+    if (parsed.version !== 1) return freshState();
+    return parsed;
+  } catch {
+    return freshState();
+  }
+}
+
+export function saveState(state: GameState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Storage full or blocked (private mode). The game still works; progress just isn't kept.
+  }
+}
+
+export function clearSavedState(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function exportState(state: GameState): string {
+  return JSON.stringify(state, null, 2);
+}
+
+export function importState(json: string): GameState {
+  const parsed = JSON.parse(json) as GameState;
+  if (parsed.version !== 1 || typeof parsed.progress !== 'object') throw new Error('Not a DevTrials save file');
+  return parsed;
+}

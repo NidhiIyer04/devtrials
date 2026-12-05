@@ -1,0 +1,13 @@
+{
+  "name": "DevTrials",
+  "short_name": "DevTrials",
+  "description": "An engineering arena. Investigate broken systems, prove the bug, fix it.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121314",
+  "theme_color": "#121314",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
