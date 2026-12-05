@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { EditorView, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import { basicSetup } from 'codemirror';
@@ -8,12 +8,12 @@ import { tags } from '@lezer/highlight';
 
 const theme = EditorView.theme(
   {
-    '&': { backgroundColor: 'var(--bg)', color: 'var(--text)', height: '100%' },
+    '&': { backgroundColor: 'transparent', color: 'var(--text)', height: '100%' },
     '.cm-content': { caretColor: 'var(--amber)', fontFamily: 'var(--mono)' },
     '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.55' },
-    '.cm-gutters': { backgroundColor: 'var(--bg)', color: 'var(--dim)', border: 'none' },
-    '.cm-activeLine': { backgroundColor: '#1a1c1f' },
-    '.cm-activeLineGutter': { backgroundColor: '#1a1c1f', color: 'var(--text)' },
+    '.cm-gutters': { backgroundColor: 'transparent', color: '#4d535b', border: 'none' },
+    '.cm-activeLine': { backgroundColor: 'rgba(214,166,86,0.05)' },
+    '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--amber)' },
     '&.cm-focused .cm-cursor': { borderLeftColor: 'var(--amber)' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: '#2c3a4a' },
     '.cm-matchingBracket': { backgroundColor: '#2c3a4a', outline: 'none' },
@@ -34,85 +34,65 @@ const highlight = HighlightStyle.define([
 
 interface Props {
   path: string;
-  initial: string;
-  onSave: (content: string) => void;
-  onClose: () => void;
+  content: string;
+  readOnly: boolean;
+  onSave: (path: string, content: string) => void;
+  onDirty: (dirty: boolean) => void;
+  /** Lets the parent trigger a save (e.g. before running tests). */
+  saveRef: { current: (() => void) | null };
 }
 
-export function Editor({ path, initial, onSave, onClose }: Props) {
+/** The embedded code panel. One instance per open file; content updates from outside (reset, restart) are applied when there are no unsaved edits. */
+export function Editor({ path, content, readOnly, onSave, onDirty, saveRef }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const saved = useRef(initial);
-  const readOnly = !path.endsWith('.js');
+  const saved = useRef(content);
+  const cb = useRef({ onSave, onDirty });
+  cb.current = { onSave, onDirty };
 
   useEffect(() => {
     const save = () => {
-      const content = view.current?.state.doc.toString() ?? '';
-      saved.current = content;
-      setDirty(false);
-      onSave(content);
+      const text = view.current?.state.doc.toString() ?? '';
+      if (text === saved.current) return true;
+      saved.current = text;
+      cb.current.onDirty(false);
+      cb.current.onSave(path, text);
       return true;
     };
-    const close = () => {
-      if (view.current && view.current.state.doc.toString() !== saved.current) save();
-      onClose();
-      return true;
-    };
+    saveRef.current = save;
     const state = EditorState.create({
-      doc: initial,
+      doc: content,
       extensions: [
         basicSetup,
         javascript(),
         theme,
         syntaxHighlighting(highlight),
         EditorState.readOnly.of(readOnly),
-        keymap.of([
-          { key: 'Mod-s', preventDefault: true, run: save },
-          { key: 'Escape', run: close },
-        ]),
+        EditorView.lineWrapping,
+        keymap.of([{ key: 'Mod-s', preventDefault: true, run: save }]),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged) setDirty(u.state.doc.toString() !== saved.current);
+          if (u.docChanged) cb.current.onDirty(u.state.doc.toString() !== saved.current);
         }),
       ],
     });
     view.current = new EditorView({ state, parent: host.current! });
-    view.current.focus();
-    return () => view.current?.destroy();
+    return () => {
+      // Never lose work: switching tabs saves what was typed.
+      save();
+      saveRef.current = null;
+      view.current?.destroy();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const doSave = () => {
-    const content = view.current?.state.doc.toString() ?? '';
+  // The file changed outside the editor (reset, restart, import).
+  useEffect(() => {
+    const v = view.current;
+    if (!v || content === saved.current) return;
+    if (v.state.doc.toString() !== saved.current) return; // unsaved edits win
     saved.current = content;
-    setDirty(false);
-    onSave(content);
-  };
-  const doClose = () => {
-    if (dirty) doSave();
-    onClose();
-  };
+    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: content } });
+  }, [content]);
 
-  return (
-    <div className="editor" role="dialog" aria-label={`Editing ${path}`}>
-      <div className="editor-bar">
-        <span>
-          {path}
-          {dirty ? ' ●' : ''}
-          {readOnly ? ' (read-only)' : ''}
-        </span>
-        <span className="editor-actions">
-          {!readOnly && (
-            <button onClick={doSave} disabled={!dirty}>
-              Save <kbd>Ctrl+S</kbd>
-            </button>
-          )}
-          <button onClick={doClose}>
-            Close <kbd>Esc</kbd>
-          </button>
-        </span>
-      </div>
-      <div className="editor-host" ref={host} />
-    </div>
-  );
+  return <div className="editor-host" ref={host} aria-label={`Code: ${path}`} />;
 }

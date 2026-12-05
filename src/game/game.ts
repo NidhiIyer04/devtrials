@@ -24,6 +24,15 @@ export interface Line {
   text: string;
 }
 
+export type Screen = 'title' | 'map' | 'trial';
+
+export interface Toast {
+  id: number;
+  kind: 'proven' | 'fixed' | 'regression' | 'cleared' | 'rank' | 'info' | 'unlock';
+  title: string;
+  text: string;
+}
+
 export interface Hooks {
   download?: (filename: string, content: string) => void;
   pickFile?: () => Promise<string | null>;
@@ -35,13 +44,6 @@ interface CommandDef {
   kinds?: TrialDef['kind'][];
   run: (args: string[], raw: string) => void | Promise<void>;
 }
-
-const BANNER = String.raw`
- ____  _______     _______ ____  ___    _    _     ____
-|  _ \| ____\ \   / /_   _|  _ \|_ _|  / \  | |   / ___|
-| | | |  _|  \ \ / /  | | | |_) || |  / _ \ | |   \___ \
-| |_| | |___  \ V /   | | |  _ < | | / ___ \| |___ ___) |
-|____/|_____|  \_/    |_| |_| \_\___/_/   \_\_____|____/`;
 
 const MAX_LINES = 1500;
 const IDLE_MS = 4 * 60 * 1000;
@@ -73,12 +75,21 @@ export class Game {
   state: GameState;
   lines: Line[] = [];
   busy = false;
-  editorPath: string | null = null;
+  screen: Screen = 'title';
+  /** File shown in the code panel, and the tabs open beside it. */
+  activeFile: string | null = null;
+  openTabs: string[] = [];
+  toasts: Toast[] = [];
+  /** A report to show on the results screen. */
+  results: Report | null = null;
+  /** Bumped when Sage speaks, so the UI can animate. */
+  sageBeat = 0;
   sageSays = '';
   history: string[] = [];
   hooks: Hooks = {};
 
   private nextLineId = 1;
+  private nextToastId = 1;
   private listeners = new Set<() => void>();
   private version = 0;
   private segmentStart = Date.now();
@@ -172,6 +183,7 @@ export class Game {
   sage(event: SageEvent, slots: Record<string, string | number> = {}) {
     const text = sageLine(event, this.state.sageSeen, slots);
     this.sageSays = text;
+    this.sageBeat++;
     this.print(`[sage] ${text}`, 'sage');
   }
 
@@ -185,10 +197,7 @@ export class Game {
   // ───────────── lifecycle ─────────────
 
   private greet() {
-    this.print(BANNER, 'banner');
-    this.print('DEVTRIALS', 'title');
-    this.print('An engineering arena. Not problems. Trials.', 'dim');
-    this.blank();
+    this.print('DevTrials console · type `help` for every command.', 'dim');
     if (this.state.visits <= 1) {
       this.sage('firstVisit');
     } else {
@@ -438,6 +447,17 @@ export class Game {
     this.failStreak = 0;
     this.strugglingShown = false;
     this.lines = [];
+    this.screen = 'trial';
+    this.results = null;
+    const first =
+      t.kind === 'explore'
+        ? 'README.txt'
+        : t.kind === 'predict'
+          ? t.scriptFile
+          : (Object.keys(t.files).find((f) => !isTestFile(f) && f !== 'catalog.js' && f !== 'shop.js') ?? Object.keys(t.files)[0]);
+    this.openTabs = [];
+    this.activeFile = null;
+    this.openFile(first, false);
     this.print(`${t.label} · ${t.circle.toUpperCase()}`, 'accent');
     this.print(t.title.toUpperCase(), 'title');
     this.print(`Difficulty: ${t.difficulty}   Skills: ${t.skills.join(' · ')}   Time: ${t.minutes} min`, 'dim');
@@ -461,6 +481,9 @@ export class Game {
     this.foldTime();
     this.print(`Left ${this.trial.title}. Your progress is saved.`, 'dim');
     this.state.activeTrial = null;
+    this.screen = 'map';
+    this.activeFile = null;
+    this.openTabs = [];
   }
 
   private cmdBrief() {
@@ -567,9 +590,65 @@ export class Game {
       this.print(`Created ${path}`, 'ok');
       this.event(`created ${path}`);
     }
-    r.p.opened[path] = (r.p.opened[path] ?? 0) + 1;
-    this.editorPath = path;
-    this.print(`Editing ${path}. Ctrl+S saves, Esc closes.`, 'dim');
+    this.openFile(path);
+    this.print(`Opened ${path} in the code panel. Ctrl+S saves.`, 'dim');
+  }
+
+  /** Shows a file in the code panel (counts as reading it). */
+  openFile(path: string, count = true) {
+    const p = this.progress;
+    if (!p || p.files[path] === undefined) return;
+    this.activeFile = path;
+    if (!this.openTabs.includes(path)) this.openTabs = [...this.openTabs, path].slice(-6);
+    if (count) {
+      const n = (p.opened[path] ?? 0) + 1;
+      p.opened[path] = n;
+      if (n === 1) this.event(`read ${path}`);
+      if (n === 4 || n === 8) this.sage('rereadFile', { file: path, count: n, nth: n });
+    }
+    this.persist();
+  }
+
+  closeTab(path: string) {
+    this.openTabs = this.openTabs.filter((x) => x !== path);
+    if (this.activeFile === path) this.activeFile = this.openTabs[this.openTabs.length - 1] ?? null;
+    this.emit();
+  }
+
+  /** Creates a new test file from the UI. */
+  newTestFile() {
+    const p = this.progress;
+    if (!p) return;
+    let n = 1;
+    let path = 'tests/my.test.js';
+    while (p.files[path] !== undefined) path = `tests/my-${++n}.test.js`;
+    void this.execute(`new ${path}`);
+  }
+
+  toast(kind: Toast['kind'], title: string, text = '') {
+    const toast = { id: this.nextToastId++, kind, title, text };
+    this.toasts = [...this.toasts, toast].slice(-4);
+    setTimeout(() => {
+      this.toasts = this.toasts.filter((x) => x.id !== toast.id);
+      this.emit();
+    }, kind === 'info' ? 3500 : 5500);
+  }
+
+  setScreen(screen: Screen) {
+    if (screen !== 'trial' && this.trial) {
+      this.foldTime();
+      this.state.activeTrial = null;
+      this.activeFile = null;
+      this.openTabs = [];
+    }
+    this.screen = screen;
+    this.results = null;
+    this.persist();
+  }
+
+  closeResults() {
+    this.results = null;
+    this.emit();
   }
 
   /** Called by the editor when the player saves. */
@@ -595,11 +674,6 @@ export class Game {
     }
     this.print(`Saved ${path}`, 'ok');
     this.persist();
-  }
-
-  closeEditor() {
-    this.editorPath = null;
-    this.emit();
   }
 
   private cmdRm(arg: string | undefined) {
@@ -708,6 +782,7 @@ export class Game {
     );
 
     p.proven = v.proven;
+    p.provenBy = v.provenBy;
     p.fixed = v.fixed;
     p.regressions = v.regressions;
     p.lastRun = {
@@ -727,6 +802,9 @@ export class Game {
     for (const b of newlyProven) this.event(`proved a bug (${t.bugs.find((x) => x.id === b)?.title})`);
     for (const b of newlyFixed) this.event(`fixed a bug (${t.bugs.find((x) => x.id === b)?.title})`);
     if (v.regressions.length > before.regressions) this.event(`regression: ${v.regressions[0]}`);
+    for (const b of newlyProven) this.toast('proven', 'Evidence secured', `Your test "${v.provenBy[b]}" proves a real bug.`);
+    for (let i = 0; i < newlyFixed.length; i++) this.toast('fixed', 'Anomaly resolved', 'The sealed checks confirm a fix.');
+    if (v.regressions.length > before.regressions) this.toast('regression', 'Regression!', `Something that worked is broken: ${v.regressions[0]}`);
 
     const progress = newlyProven.length > 0 || newlyFixed.length > 0;
     this.failStreak = progress ? 0 : this.failStreak + (failed > 0 || v.loadErrors.length ? 1 : 0);
@@ -903,6 +981,7 @@ export class Game {
     this.print('  ║  ▒▒  ▒▒  ║', 'ok');
     this.print('  ╚══════════╝', 'ok');
     this.sage('unlockRight');
+    this.toast('unlock', 'The gate opens', 'Prove before fixing.');
     this.finishSimple(t, r.p, ['Passphrase      prove before fixing']);
   }
 
@@ -947,10 +1026,28 @@ export class Game {
       `Commands        ${p.commands}`,
       `Hints used      ${p.hintsUsed}`,
     ];
-    const report: Report = { trialId: t.id, cleared: true, shippedAt: Date.now(), elapsedMs: time, lines, score: 100 - p.hintsUsed * 10 };
+    const report: Report = {
+      trialId: t.id,
+      cleared: true,
+      shippedAt: Date.now(),
+      elapsedMs: time,
+      lines,
+      score: Math.max(0, 100 - p.hintsUsed * 10),
+      stats: [
+        ...extra.map((e) => {
+          const [label, ...rest] = e.split(/\s{2,}/);
+          return { label, value: rest.join(' ') };
+        }),
+        { label: 'Time', value: fmtTime(time) },
+        { label: 'Commands', value: String(p.commands) },
+        { label: 'Hints used', value: String(p.hintsUsed) },
+      ],
+      timeline: p.events.slice(-12),
+    };
     const rankBefore = this.rank().title;
     p.report = report;
     p.cleared = true;
+    this.results = report;
     this.blank();
     for (const l of lines) this.print(l, l === lines[0] ? 'title' : 'out');
     this.announceRank(rankBefore);
@@ -964,6 +1061,7 @@ export class Game {
       this.blank();
       this.print(`RANK UP · ${before} → ${after.title}`, 'title');
       this.print('The Gate is behind you. The Market District is open.', 'dim');
+      this.toast('rank', `Rank up: ${after.title}`, 'The Gate is behind you. The Market District is open.');
     }
   }
 
@@ -1077,9 +1175,47 @@ export class Game {
     for (const e of p.events.slice(-14)) lines.push(`${fmtTime(e.t)}  ${e.text}`);
 
     const rankBefore = this.rank().title;
-    const report: Report = { trialId: t.id, cleared, shippedAt: Date.now(), elapsedMs: p.elapsedMs, lines, score: Math.max(0, score) };
+    const report: Report = {
+      trialId: t.id,
+      cleared,
+      shippedAt: Date.now(),
+      elapsedMs: p.elapsedMs,
+      lines,
+      score: Math.max(0, score),
+      stats: [
+        { label: 'Bugs found', value: `${found.size}/${total}` },
+        { label: 'Proven by test', value: `${v.proven.length}/${total}` },
+        { label: 'Fixed', value: `${v.fixed.length}/${total}` },
+        { label: 'Regressions', value: String(v.regressions.length) },
+        { label: 'Tests written', value: String(testsWritten) },
+        { label: 'Change size', value: `${change.lines} lines · ${change.files} files` },
+        { label: 'Focus spent', value: String(10 - p.focus) },
+        { label: 'Time', value: `${fmtTime(p.elapsedMs)} / ${t.minutes}:00` },
+      ],
+      signals: [
+        { label: 'Investigation', ratio: investigation, level: signal(investigation) },
+        { label: 'Testing', ratio: testing, level: signal(testing) },
+        { label: 'Root-causing', ratio: rootCause, level: signal(rootCause) },
+        { label: 'Regression safety', ratio: safety, level: signal(safety) },
+      ],
+      bugs: t.bugs.map((bug) => ({
+        title: bug.title,
+        explanation: bug.explanation,
+        status: v.fixed.includes(bug.id)
+          ? v.proven.includes(bug.id)
+            ? 'fixed-proven'
+            : 'fixed'
+          : v.proven.includes(bug.id)
+            ? 'proven'
+            : 'escaped',
+      })),
+      regressions: v.regressions,
+      timeline: p.events.slice(-14),
+    };
     p.report = report;
+    p.provenBy = v.provenBy;
     if (cleared) p.cleared = true;
+    this.results = report;
 
     this.blank();
     lines.forEach((l, i) => {
