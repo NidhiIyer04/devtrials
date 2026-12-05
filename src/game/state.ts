@@ -6,6 +6,8 @@ export interface TimelineEvent {
   text: string;
 }
 
+export type BugStatus = 'fixed-proven' | 'fixed' | 'proven' | 'escaped';
+
 export interface Report {
   trialId: string;
   cleared: boolean;
@@ -13,6 +15,11 @@ export interface Report {
   elapsedMs: number;
   lines: string[];
   score: number;
+  stats?: { label: string; value: string }[];
+  signals?: { label: string; ratio: number; level: string }[];
+  bugs?: { title: string; status: BugStatus; explanation: string }[];
+  regressions?: string[];
+  timeline?: TimelineEvent[];
 }
 
 export interface LastRun {
@@ -34,6 +41,8 @@ export interface TrialProgress {
   commands: number;
   opened: Record<string, number>;
   proven: string[];
+  /** bug id → name of the player's test that proved it */
+  provenBy?: Record<string, string>;
   fixed: string[];
   regressions: string[];
   lastRun?: LastRun;

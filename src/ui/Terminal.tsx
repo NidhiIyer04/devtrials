@@ -14,10 +14,11 @@ export function Terminal({ game }: { game: Game }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [lastId, game.busy]);
 
-  // Refocus the prompt after the editor closes or a command finishes.
+  // After a command typed here finishes, keep the prompt focused (but never steal focus from the code panel).
   useEffect(() => {
-    if (!game.editorPath && !game.busy) inputRef.current?.focus({ preventScroll: true });
-  }, [game.editorPath, game.busy]);
+    const el = document.activeElement;
+    if (!game.busy && (el === document.body || el === inputRef.current)) inputRef.current?.focus({ preventScroll: true });
+  }, [game.busy]);
 
   const submit = () => {
     const value = input;
@@ -89,7 +90,6 @@ export function Terminal({ game }: { game: Game }) {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
             disabled={game.busy}
-            autoFocus
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"

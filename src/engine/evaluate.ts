@@ -54,6 +54,7 @@ export interface Verdict {
   playerResults: TestResult[];
   regressionChecks: TestResult[];
   proven: string[];
+  provenBy: Record<string, string>;
   fixed: string[];
   regressions: string[];
   loadErrors: string[];
@@ -85,13 +86,18 @@ export function judge(trial: DebugTrial, results: JobResult[]): Verdict {
 
   // Proven bugs: a player test fails on the original and passes with this bug fixed.
   const proven: string[] = [];
+  const provenBy: Record<string, string> = {};
   const original = byId.get('original');
   if (original) {
     const failedOnOriginal = new Set(original.tests.filter((t) => !t.passed).map(key));
     for (const bug of trial.bugs) {
       const fixedRun = byId.get(`fix:${bug.id}`);
       if (!fixedRun) continue;
-      if (fixedRun.tests.some((t) => t.passed && failedOnOriginal.has(key(t)))) proven.push(bug.id);
+      const witness = fixedRun.tests.find((t) => t.passed && failedOnOriginal.has(key(t)));
+      if (witness) {
+        proven.push(bug.id);
+        provenBy[bug.id] = witness.name;
+      }
     }
   }
 
@@ -114,6 +120,7 @@ export function judge(trial: DebugTrial, results: JobResult[]): Verdict {
     playerResults,
     regressionChecks,
     proven,
+    provenBy,
     fixed,
     regressions,
     loadErrors: current?.errors ?? [],

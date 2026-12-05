@@ -1,9 +1,9 @@
-import { Suspense, lazy, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Game, fmtTime } from '../game/game';
-import { Terminal } from './Terminal';
-import { SidePanel } from './SidePanel';
-// The code editor is loaded the first time it's opened, keeping the first download small.
-const Editor = lazy(() => import('./Editor').then((m) => ({ default: m.Editor })));
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Game } from '../game/game';
+import { TitleScreen } from './TitleScreen';
+import { MapScreen } from './MapScreen';
+import { TrialScreen } from './TrialScreen';
+import { Results, Toasts } from './Results';
 
 function download(filename: string, content: string) {
   const blob = new Blob([content], { type: 'application/json' });
@@ -37,7 +37,6 @@ export function App() {
   }, []);
   useSyncExternalStore(game.subscribe, game.getVersion);
   const [, setNow] = useState(0);
-  const [panelOpen, setPanelOpen] = useState(false);
 
   // Clock + idle detection.
   useEffect(() => {
@@ -56,50 +55,13 @@ export function App() {
     };
   }, [game]);
 
-  const trial = game.trial;
-  const progress = game.progress;
-  const rank = game.rank();
-  const elapsed = game.elapsed();
-  const over = trial ? elapsed > trial.minutes * 60_000 : false;
+  const inTrial = game.screen === 'trial' && game.trial && game.progress;
 
   return (
     <div className="app">
-      <header className="topbar">
-        <span className="brand">DEVTRIALS</span>
-        <span className="crumb">
-          {trial ? (
-            <>
-              {trial.label} · <span className={over && !progress?.report ? 'over' : ''}>{fmtTime(elapsed)}</span>
-              <span className="muted"> / {trial.minutes}:00</span>
-            </>
-          ) : (
-            <span className="muted">THE HALL</span>
-          )}
-        </span>
-        <span className="rank">{rank.title.toUpperCase()}</span>
-        <button className="panel-toggle" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen}>
-          {panelOpen ? 'TERMINAL' : 'STATUS'}
-        </button>
-      </header>
-      <main className={`layout ${panelOpen ? 'panel-open' : ''}`}>
-        <section className="terminal-pane">
-          <Terminal game={game} />
-          {game.editorPath && progress && (
-            <Suspense fallback={<div className="editor loading">Opening editor…</div>}>
-            <Editor
-              key={game.editorPath}
-              path={game.editorPath}
-              initial={progress.files[game.editorPath] ?? ''}
-              onSave={(content) => game.saveFile(game.editorPath!, content)}
-              onClose={() => game.closeEditor()}
-            />
-            </Suspense>
-          )}
-        </section>
-        <aside className="side">
-          <SidePanel game={game} />
-        </aside>
-      </main>
+      {inTrial ? <TrialScreen key={game.trial!.id} game={game} /> : game.screen === 'map' ? <MapScreen game={game} /> : <TitleScreen game={game} />}
+      {game.results && <Results game={game} />}
+      <Toasts game={game} />
     </div>
   );
 }
