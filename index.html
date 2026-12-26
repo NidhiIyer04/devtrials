@@ -3,14 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#121314" />
-    <meta name="description" content="An engineering arena. Investigate broken systems, prove the bug with a test, fix it without breaking anything else." />
+    <meta name="theme-color" content="#0d1029" />
+    <meta name="description" content="A free browser game for engineers. Investigate broken codebases, prove each hidden bug with a failing test, then fix it without breaking anything else." />
+    <meta name="author" content="Nidhi Iyer" />
+    <link rel="canonical" href="https://nidhiiyer04.github.io/devtrials/" />
+
+    <!-- Link previews. These need absolute URLs: change them if the site moves. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DevTrials" />
+    <meta property="og:title" content="DevTrials: broken code, hidden bugs, prove every one" />
+    <meta property="og:description" content="A free browser game for engineers. Investigate broken codebases, prove each hidden bug with a failing test, then fix it without breaking anything else." />
+    <meta property="og:url" content="https://nidhiiyer04.github.io/devtrials/" />
+    <meta property="og:image" content="https://nidhiiyer04.github.io/devtrials/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="DevTrials: Sage, a small wizard with a white beard, stands between two gold-framed tarot cards" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "DevTrials",
+        "description": "A free browser game for engineers. Investigate broken codebases, prove each hidden bug with a failing test, then fix it without breaking anything else.",
+        "url": "https://nidhiiyer04.github.io/devtrials/",
+        "image": "https://nidhiiyer04.github.io/devtrials/og.jpg",
+        "author": { "@type": "Person", "name": "Nidhi Iyer" },
+        "genre": "Educational",
+        "gamePlatform": "Web browser",
+        "isAccessibleForFree": true
+      }
+    </script>
+
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <title>DevTrials</title>
+    <title>DevTrials: broken code, hidden bugs, prove every one</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>DevTrials is a browser game for engineers. It needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

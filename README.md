@@ -60,6 +60,8 @@ npm install
 npm run dev       # play locally
 npm test          # engine + trial-design tests
 npm run build     # production build in dist/
+npm run test:e2e  # browser smoke tests on the production build (uses your installed Chrome)
+npm run og        # redraw the link preview image, public/og.jpg
 ```
 
 ### Project layout
@@ -71,6 +73,7 @@ src/
   game/        commands, Sage, progress, streak and saving
   ui/          title, gallery, trial workspace, proof moment, drawn art (Sage, Patch, cards, candles)
 public/art/    card art (1909 Rider–Waite–Smith, public domain) until the illustrated set lands
+e2e/           browser smoke tests
 docs/          game design, design decisions, art style guide
 ```
 
@@ -87,7 +90,7 @@ A debug trial is data (see `src/trials/potionShop.ts`):
 
 ## Deploying
 
-`.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`. Enable it once under **Settings → Pages → Source: GitHub Actions**.
+`.github/workflows/deploy.yml` runs the unit tests, the build and the browser smoke tests on every pull request and every push to `main`. On `main`, the build that passed is then published to GitHub Pages. Enable it once under **Settings → Pages → Source: GitHub Actions**.
 
 ## Roadmap
 

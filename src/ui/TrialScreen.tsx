@@ -5,6 +5,7 @@ import { SEALED_PATH, type DebugTrial, type ExploreTrial, type PredictTrial, typ
 import type { TrialProgress } from '../game/state';
 import { Typewriter } from './fx';
 import { Icon, Patch, Sage, type SagePose } from './art';
+import { EditorFailed, ErrorBoundary } from './ErrorBoundary';
 import { ProofMoment } from './ProofMoment';
 import { Terminal } from './Terminal';
 
@@ -60,17 +61,19 @@ export function TrialScreen({ game }: { game: Game }) {
           </div>
           <div className="code-body">
             {game.activeFile && p.files[game.activeFile] !== undefined ? (
-              <Suspense fallback={<div className="code-loading">Unrolling the scroll…</div>}>
-                <Editor
-                  key={game.activeFile}
-                  path={game.activeFile}
-                  content={p.files[game.activeFile]}
-                  readOnly={t.kind !== 'debug' || !game.activeFile.endsWith('.js')}
-                  onSave={(f, c) => game.saveFile(f, c)}
-                  onDirty={setDirty}
-                  saveRef={saveRef}
-                />
-              </Suspense>
+              <ErrorBoundary fallback={(error) => <EditorFailed error={error} />}>
+                <Suspense fallback={<div className="code-loading">Unrolling the scroll…</div>}>
+                  <Editor
+                    key={game.activeFile}
+                    path={game.activeFile}
+                    content={p.files[game.activeFile]}
+                    readOnly={t.kind !== 'debug' || !game.activeFile.endsWith('.js')}
+                    onSave={(f, c) => game.saveFile(f, c)}
+                    onDirty={setDirty}
+                    saveRef={saveRef}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             ) : (
               <div className="code-empty">
                 <p>Pick a file from the tree to read it.</p>

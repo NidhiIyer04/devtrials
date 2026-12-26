@@ -22,7 +22,7 @@ export function runInWorker(jobs: Job[], timeoutMs = 4000 + jobs.length * 1500):
     worker.onerror = (event) => {
       clearTimeout(timer);
       worker.terminate();
-      resolve({ results: [], timedOut: false, crashed: event.message || 'The runtime crashed (out of memory?)' });
+      resolve({ results: [], timedOut: false, crashed: event.message || 'it could not load, or it ran out of memory. If this keeps happening, reload the page.' });
     };
     worker.postMessage({ jobs });
   });

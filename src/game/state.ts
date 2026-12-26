@@ -105,6 +105,15 @@ export function loadState(): GameState {
   }
 }
 
+/** The save exactly as stored, for rescuing it when the game itself can't start. */
+export function rawSave(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function saveState(state: GameState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));

@@ -49,7 +49,6 @@ export function Sage({ pose = 'idle', size = 160, className = '' }: { pose?: Sag
           <path d="M70 142 Q 54 160 48 176" fill="none" stroke="#2f5d74" strokeWidth="14" />
         )}
         {armUp ? <circle cx="56" cy="90" r="8" fill="#e8c9a0" /> : <circle cx="48" cy="178" r="8" fill="#e8c9a0" />}
-        {pose === 'facepalm' && <circle cx="120" cy="92" r="8" fill="#e8c9a0" />}
         {/* beard: a cloud that hides the face completely */}
         <path
           d="M70 96 C 58 110, 60 132, 70 144 C 66 160, 80 176, 96 172 C 104 186, 124 182, 128 168 C 146 166, 150 146, 140 134 C 150 118, 144 98, 132 94 Z"
@@ -73,6 +72,15 @@ export function Sage({ pose = 'idle', size = 160, className = '' }: { pose?: Sag
         />
         {/* eyebrows peeking under the brim */}
         <path d="M80 104 q8 -6 16 0 M106 104 q8 -6 16 0" fill="#efe6d2" strokeWidth="2" />
+        {/* facepalm: drawn last, so the arm crosses in front of the beard */}
+        {pose === 'facepalm' && (
+          <>
+            <path d="M138 158 Q 164 134 118 114" fill="none" strokeWidth="19" />
+            <path d="M138 158 Q 164 134 118 114" fill="none" stroke="#2f5d74" strokeWidth="14" />
+            <path d="M92 104 q8 -9 20 -5 q12 4 10 14 q-3 9 -15 7 q-14 -2 -15 -16 z" fill="#e8c9a0" />
+            <path d="M94 108 l11 2 M96 113 l10 1" fill="none" strokeWidth="1.6" />
+          </>
+        )}
       </g>
       {(pose === 'cast' || pose === 'cheer') && (
         <g className="spark" fill="none" stroke="#d9a441" strokeWidth="3" strokeLinecap="round">
