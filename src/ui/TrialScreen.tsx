@@ -3,7 +3,9 @@ import { fmtTime, type Game } from '../game/game';
 import { isTestFile } from '../engine/paths';
 import { SEALED_PATH, type DebugTrial, type ExploreTrial, type PredictTrial, type TrialDef } from '../trials';
 import type { TrialProgress } from '../game/state';
-import { SageSigil, Typewriter } from './fx';
+import { Typewriter } from './fx';
+import { Icon, Patch, Sage, type SagePose } from './art';
+import { ProofMoment } from './ProofMoment';
 import { Terminal } from './Terminal';
 
 // CodeMirror is only downloaded when a trial is open.
@@ -51,7 +53,7 @@ export function TrialScreen({ game }: { game: Game }) {
                   {f === game.activeFile && dirty && <span className="dirty-dot" title="Unsaved" />}
                 </button>
                 <button className="tab-x" onClick={() => game.closeTab(f)} aria-label={`Close ${f}`}>
-                  ×
+                  <Icon name="close" size={12} />
                 </button>
               </div>
             ))}
@@ -100,6 +102,8 @@ export function TrialScreen({ game }: { game: Game }) {
         </aside>
       </div>
 
+      <ProofMoment game={game} />
+
       <nav className="mobile-tabs">
         {(['files', 'code', 'console', 'case'] as MobileTab[]).map((m) => (
           <button key={m} className={tab === m ? 'on' : ''} onClick={() => setTab(m)}>
@@ -122,8 +126,8 @@ function TrialHud({ game, t, p, onLeave }: { game: Game; t: TrialDef; p: TrialPr
   const C = 2 * Math.PI * R;
   return (
     <header className="hud trial-hud">
-      <button className="hud-btn" onClick={onLeave} aria-label="Leave to the Realm">
-        ‹ Realm
+      <button className="hud-btn" onClick={onLeave} aria-label="Leave to the gallery">
+        <Icon name="back" size={15} /> Gallery
       </button>
       <div className="hud-trial">
         <span className="hud-code">{t.label}</span>
@@ -217,11 +221,12 @@ function CaseBoard({ game, t, p, run }: { game: Game; t: TrialDef; p: TrialProgr
     <div className="caseboard">
       <section className="card brief-card">
         <button className="card-head" onClick={() => setBriefOpen((o) => !o)} aria-expanded={briefOpen}>
-          <span className="kicker">{t.circle}</span>
+          <span className="card-title">The brief</span>
           <span className="chev">{briefOpen ? '−' : '+'}</span>
         </button>
         <h2>{t.title}</h2>
         <div className="chips">
+          <span className="chip">{t.circle}</span>
           <span className="chip">{t.difficulty}</span>
           {t.skills.map((s) => (
             <span key={s} className="chip">
@@ -246,7 +251,7 @@ function CaseBoard({ game, t, p, run }: { game: Game; t: TrialDef; p: TrialProgr
             return (
               <li key={o.text} className={done ? 'done' : ''}>
                 <span className="qmark" aria-hidden="true">
-                  {done ? '✓' : ''}
+                  {done && <Icon name="check" size={12} />}
                 </span>
                 <span>{o.text}</span>
               </li>
@@ -289,13 +294,13 @@ function DebugBoard({ game, t, p, run }: { game: Game; t: DebugTrial; p: TrialPr
     <>
       <section className="card actions-card">
         <button className="btn primary" disabled={busy} onClick={() => run('run tests')}>
-          ▶ Run tests
+          <Icon name="play" size={13} /> Run tests
         </button>
         <button className="btn ship" disabled={busy} onClick={() => run('ship')}>
-          ⚑ Ship
+          <Icon name="flag" size={14} /> Ship
         </button>
         <button className="btn ghost" disabled={busy} onClick={() => game.newTestFile()}>
-          + New test
+          <Icon name="plus" size={14} /> New test
         </button>
       </section>
 
@@ -332,7 +337,7 @@ function DebugBoard({ game, t, p, run }: { game: Game; t: DebugTrial; p: TrialPr
         )}
         {p.regressions.length > 0 && (
           <div className="regressions">
-            <div className="reg-title">⚠ {p.regressions.length} regression{p.regressions.length > 1 ? 's' : ''}</div>
+            <div className="reg-title"><Icon name="warn" size={13} /> {p.regressions.length} regression{p.regressions.length > 1 ? 's' : ''}</div>
             {p.regressions.slice(0, 4).map((r) => (
               <div key={r} className="reg">
                 {r}
@@ -347,21 +352,21 @@ function DebugBoard({ game, t, p, run }: { game: Game; t: DebugTrial; p: TrialPr
         <div className="tools">
           {t.logs && (
             <button className="tool" disabled={busy} onClick={() => run('logs')}>
-              ☰ Read logs
+              <Icon name="scroll" size={14} /> Read logs
             </button>
           )}
           {Object.entries(t.scenarios ?? {}).map(([id, s]) => (
             <button key={id} className="tool" disabled={busy} onClick={() => run(`reproduce ${id}`)} title={s.description}>
-              ↻ Replay #{id}
+              <Icon name="replay" size={14} /> Replay #{id}
             </button>
           ))}
           {Object.entries(t.inspect ?? {}).map(([id, s]) => (
             <button key={id} className="tool" disabled={busy} onClick={() => run(`inspect ${id}`)} title={s.description}>
-              ◎ Inspect {id}
+              <Icon name="eye" size={14} /> Inspect {id}
             </button>
           ))}
           <button className="tool" disabled={busy} onClick={() => run('diff')}>
-            ± My changes
+            <Icon name="diff" size={14} /> My changes
           </button>
         </div>
       </section>
@@ -391,7 +396,7 @@ function ExploreBoard({ game, t, p, run }: { game: Game; t: ExploreTrial; p: Tri
         <div className="lock-art" aria-hidden="true">
           <div className="door left" />
           <div className="door right" />
-          <div className="keyhole">{p.unlocked ? '✦' : '⚿'}</div>
+          <div className="keyhole">{p.unlocked ? <Patch mood="found" size={44} /> : <Icon name="lock" size={26} />}</div>
         </div>
         {p.unlocked ? (
           <p className="ok center">The gate stands open.</p>
@@ -414,10 +419,10 @@ function ExploreBoard({ game, t, p, run }: { game: Game; t: ExploreTrial; p: Tri
         <div className="card-title">Instruments</div>
         <div className="tools">
           <button className="tool" onClick={() => run('git log')}>
-            ⎇ Read the history
+            <Icon name="branch" size={14} /> Read the history
           </button>
           <button className="tool" onClick={() => run('ls')}>
-            ▤ Look around
+            <Icon name="search" size={14} /> Look around
           </button>
         </div>
         <p className="muted small">{t.commits.length} commits in this repository. Not everything is in the tree.</p>
@@ -456,12 +461,20 @@ function PredictBoard({ game, t, p, run }: { game: Game; t: PredictTrial; p: Tri
             Seal prediction
           </button>
           <button type="button" className="btn ghost" disabled={!p.predicted || game.busy} onClick={() => run(`run ${t.scriptFile}`)} title={p.predicted ? '' : 'Predict first'}>
-            ▶ Run it
+            <Icon name="play" size={13} /> Run it
           </button>
         </div>
       </form>
     </section>
   );
+}
+
+function poseFor(event: string | null): SagePose {
+  if (!event) return 'idle';
+  if (['regression', 'syntaxError', 'fluxExceeded', 'timeout', 'predictWrong', 'unlockWrong', 'shipNothing', 'testDeleted'].includes(event)) return 'facepalm';
+  if (['allFixed', 'shipPerfect', 'shipCleared', 'predictRight', 'unlockRight'].includes(event)) return 'cheer';
+  if (['bugProven', 'bugFixed', 'gitFound', 'firstTestWritten'].includes(event)) return 'cast';
+  return 'idle';
 }
 
 function SagePanel({ game, t, p, run }: { game: Game; t: TrialDef; p: TrialProgress; run: (cmd: string) => void }) {
@@ -471,7 +484,10 @@ function SagePanel({ game, t, p, run }: { game: Game; t: TrialDef; p: TrialProgr
   return (
     <section className="card sage-card">
       <div className="sage-row">
-        <SageSigil beat={game.sageBeat} size={54} />
+        <div className="sage-portrait" key={game.sageBeat}>
+          <Sage pose={poseFor(game.sageEvent)} size={78} />
+          <Patch className="patch-perch" size={30} mood={game.sageEvent === 'bugProven' ? 'found' : 'flutter'} />
+        </div>
         <div className="sage-text">
           <div className="who">Sage</div>
           {game.sageSays ? <Typewriter key={game.sageBeat} text={game.sageSays} /> : <span className="muted">…</span>}

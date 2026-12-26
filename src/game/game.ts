@@ -6,6 +6,8 @@ import { COMING_SOON, TRIALS, findTrial } from '../trials';
 import type { DebugTrial, ExploreTrial, ObjectiveCheck, PredictTrial, TrialDef } from '../trials/types';
 import { sageLine, type SageEvent } from './sage';
 import {
+  computeStreak,
+  dayKey,
   exportState,
   importState,
   loadState,
@@ -28,7 +30,7 @@ export type Screen = 'title' | 'map' | 'trial';
 
 export interface Toast {
   id: number;
-  kind: 'proven' | 'fixed' | 'regression' | 'cleared' | 'rank' | 'info' | 'unlock';
+  kind: 'proven' | 'fixed' | 'regression' | 'cleared' | 'rank' | 'info' | 'unlock' | 'streak';
   title: string;
   text: string;
 }
@@ -82,9 +84,13 @@ export class Game {
   toasts: Toast[] = [];
   /** A report to show on the results screen. */
   results: Report | null = null;
+  /** The proof moment: set when a test proves a new hidden bug, cleared by the UI. */
+  reveal: { number: number; witness: string; at: number } | null = null;
   /** Bumped when Sage speaks, so the UI can animate. */
   sageBeat = 0;
   sageSays = '';
+  /** What Sage last reacted to, so the art can pick a pose. */
+  sageEvent: SageEvent | null = null;
   history: string[] = [];
   hooks: Hooks = {};
 
@@ -183,6 +189,7 @@ export class Game {
   sage(event: SageEvent, slots: Record<string, string | number> = {}) {
     const text = sageLine(event, this.state.sageSeen, slots);
     this.sageSays = text;
+    this.sageEvent = event;
     this.sageBeat++;
     this.print(`[sage] ${text}`, 'sage');
   }
@@ -646,6 +653,29 @@ export class Game {
     this.persist();
   }
 
+  dismissReveal() {
+    this.reveal = null;
+    this.emit();
+  }
+
+  /** Records a day of practice for the streak (test runs and clears). */
+  private practiced() {
+    const key = dayKey();
+    const activity = (this.state.activity ??= {});
+    const first = !activity[key];
+    const before = computeStreak(activity).current;
+    activity[key] = (activity[key] ?? 0) + 1;
+    if (first) {
+      const after = computeStreak(activity).current;
+      if (after > 1 && after > before) this.toast('streak', `${after}-day streak`, 'Another candle lit. See you tomorrow.');
+      else if (after === 1) this.toast('streak', 'A candle is lit', 'Practise tomorrow to start a streak.');
+    }
+  }
+
+  get streak() {
+    return computeStreak(this.state.activity);
+  }
+
   closeResults() {
     this.results = null;
     this.emit();
@@ -794,6 +824,7 @@ export class Game {
       passed,
       failed,
     };
+    this.practiced();
     this.print(`Findings proven: ${p.proven.length}/?   Fixed: ${p.fixed.length}/?`, 'dim');
     this.event(`ran tests: ${passed} passed, ${failed} failed`);
 
@@ -802,7 +833,10 @@ export class Game {
     for (const b of newlyProven) this.event(`proved a bug (${t.bugs.find((x) => x.id === b)?.title})`);
     for (const b of newlyFixed) this.event(`fixed a bug (${t.bugs.find((x) => x.id === b)?.title})`);
     if (v.regressions.length > before.regressions) this.event(`regression: ${v.regressions[0]}`);
-    for (const b of newlyProven) this.toast('proven', 'Evidence secured', `Your test "${v.provenBy[b]}" proves a real bug.`);
+    if (newlyProven.length) {
+      const b = newlyProven[0];
+      this.reveal = { number: v.proven.indexOf(b) + 1, witness: v.provenBy[b] ?? '', at: Date.now() };
+    }
     for (let i = 0; i < newlyFixed.length; i++) this.toast('fixed', 'Anomaly resolved', 'The sealed checks confirm a fix.');
     if (v.regressions.length > before.regressions) this.toast('regression', 'Regression!', `Something that worked is broken: ${v.regressions[0]}`);
 
@@ -1047,6 +1081,7 @@ export class Game {
     const rankBefore = this.rank().title;
     p.report = report;
     p.cleared = true;
+    this.practiced();
     this.results = report;
     this.blank();
     for (const l of lines) this.print(l, l === lines[0] ? 'title' : 'out');
@@ -1215,6 +1250,7 @@ export class Game {
     p.report = report;
     p.provenBy = v.provenBy;
     if (cleared) p.cleared = true;
+    this.practiced();
     this.results = report;
 
     this.blank();

@@ -63,6 +63,8 @@ export interface GameState {
   progress: Record<string, TrialProgress>;
   sageSeen: SeenStore;
   visits: number;
+  /** Local date (YYYY-MM-DD) → practice actions that day (test runs, clears). */
+  activity?: Record<string, number>;
 }
 
 const STORAGE_KEY = 'devtrials:v1';
@@ -88,7 +90,7 @@ export function newProgress(files: FileMap): TrialProgress {
 }
 
 function freshState(): GameState {
-  return { version: 1, activeTrial: null, progress: {}, sageSeen: {}, visits: 0 };
+  return { version: 1, activeTrial: null, progress: {}, sageSeen: {}, visits: 0, activity: {} };
 }
 
 export function loadState(): GameState {
@@ -127,4 +129,65 @@ export function importState(json: string): GameState {
   const parsed = JSON.parse(json) as GameState;
   if (parsed.version !== 1 || typeof parsed.progress !== 'object') throw new Error('Not a DevTrials save file');
   return parsed;
+}
+
+// ───────────── streak ─────────────
+
+/** Local calendar date, so a streak follows the player's own midnight. */
+export function dayKey(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function addDays(d: Date, n: number): Date {
+  const x = new Date(d);
+  x.setDate(x.getDate() + n);
+  return x;
+}
+
+export interface Streak {
+  current: number;
+  longest: number;
+  total: number;
+  activeToday: boolean;
+}
+
+/** Current streak counts back from today, or from yesterday if today has no practice yet (it isn't broken until midnight). */
+export function computeStreak(activity: Record<string, number> = {}, today: Date = new Date()): Streak {
+  const active = (d: Date) => (activity[dayKey(d)] ?? 0) > 0;
+  const activeToday = active(today);
+  let current = 0;
+  let cursor = activeToday ? today : addDays(today, -1);
+  while (active(cursor)) {
+    current++;
+    cursor = addDays(cursor, -1);
+  }
+  const days = Object.keys(activity).filter((k) => activity[k] > 0).sort();
+  let longest = 0;
+  let run = 0;
+  let prev: string | null = null;
+  for (const k of days) {
+    run = prev && dayKey(addDays(new Date(`${prev}T12:00:00`), 1)) === k ? run + 1 : 1;
+    longest = Math.max(longest, run);
+    prev = k;
+  }
+  return { current, longest, total: days.length, activeToday };
+}
+
+/** The last `weeks` weeks as columns of 7 days (Sunday first), ending with the current week. */
+export function activityGrid(activity: Record<string, number> = {}, weeks = 20, today: Date = new Date()): { key: string; count: number; future: boolean }[][] {
+  const start = addDays(today, -today.getDay() - (weeks - 1) * 7);
+  const cols: { key: string; count: number; future: boolean }[][] = [];
+  for (let w = 0; w < weeks; w++) {
+    const col = [];
+    for (let d = 0; d < 7; d++) {
+      const date = addDays(start, w * 7 + d);
+      const key = dayKey(date);
+      col.push({ key, count: activity[key] ?? 0, future: date > today });
+    }
+    cols.push(col);
+  }
+  return cols;
 }

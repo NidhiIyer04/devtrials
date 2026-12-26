@@ -1,6 +1,10 @@
 # DevTrials
 
-**Not problems. Trials.**
+**Broken code. Hidden bugs. Prove every one.**
+
+**[Play it in your browser →](https://nidhiiyer04.github.io/devtrials/)**
+
+![The DevTrials gallery: tarot cards hung along a candle-lit hall](docs/screenshots/gallery.jpg)
 
 DevTrials is an open-source engineering arena. Instead of solving isolated puzzles, you're dropped into a small, broken, unfamiliar codebase and have to work out what's wrong, the way real engineering works:
 
@@ -10,7 +14,15 @@ EXPLORE → INVESTIGATE → REPRODUCE → PROVE (write a failing test) → FIX �
 
 Nobody tells you what's broken. A fix only counts once a test proves the bug, and hidden regression checks catch anything you break along the way. When you ship, you get an engineering report: bugs found, proven and fixed, regressions, change size, and a timeline of how you worked.
 
-Your mentor is **Sage**, an ancient process (PID 1) who lives in the terminal, keeps a ledger of everything you do, roasts the bug (never you), and never gives you the answer.
+Your mentor is **Sage**, a small wandering wizard who lives in the terminal with Patch, a moth (the first computer bug on record was one). Sage keeps a ledger of everything you do, roasts the bug (never you), and never gives you the answer.
+
+Every Circle of the Realm is a tarot card hung in a candle-lit gallery. Proving a bug turns a hidden card face-up. Practising on a day lights a candle on your streak.
+
+![Proving a bug: a card turns over and names the test that proved it](docs/screenshots/proof.jpg)
+
+## Who made it
+
+Designed and directed by **Nidhi Iyer**, built with AI pair-programming. The idea, the game design, the mentor, the look and every product call are hers; [docs/decisions.md](docs/decisions.md) records those decisions, including the directions she rejected and why.
 
 ## Play
 
@@ -56,9 +68,10 @@ npm run build     # production build in dist/
 src/
   engine/      runtime (module loader, test API, Flux/Aether), instrumentation, worker, evaluation
   trials/      trial content: code, hidden bugs, reference fixes, sealed tests
-  game/        commands, Sage, progress and saving
-  ui/          terminal, side panel, editor
-docs/          game design
+  game/        commands, Sage, progress, streak and saving
+  ui/          title, gallery, trial workspace, proof moment, drawn art (Sage, Patch, cards, candles)
+public/art/    card art (1909 Rider–Waite–Smith, public domain) until the illustrated set lands
+docs/          game design, design decisions, art style guide
 ```
 
 ### Writing a trial
@@ -82,4 +95,4 @@ See [docs/gameplay-design.md](docs/gameplay-design.md): 12 Circles (debugging, t
 
 ## License
 
-The code is licensed under the [GNU AGPL v3](LICENSE).
+The code is licensed under the [GNU AGPL v3](LICENSE). Card art: Rider–Waite–Smith tarot (1909), illustrated by Pamela Colman Smith, public domain, via Wikimedia Commons.

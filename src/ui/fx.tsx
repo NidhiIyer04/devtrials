@@ -77,41 +77,6 @@ export function Embers({ density = 70 }: { density?: number }) {
 }
 
 /** Sage has no face or body: a living sigil that pulses when Sage speaks. */
-export function SageSigil({ beat = 0, size = 72 }: { beat?: number; size?: number }) {
-  const [speaking, setSpeaking] = useState(false);
-  useEffect(() => {
-    if (!beat) return;
-    setSpeaking(true);
-    const id = setTimeout(() => setSpeaking(false), 1800);
-    return () => clearTimeout(id);
-  }, [beat]);
-
-  const ticks = Array.from({ length: 24 }, (_, i) => i);
-  return (
-    <svg className={`sigil ${speaking ? 'speaking' : ''}`} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <defs>
-        <radialGradient id="sigil-core" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#f4f1ff" />
-          <stop offset="35%" stopColor="#a9b6f2" />
-          <stop offset="100%" stopColor="#a9b6f2" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <g className="ring-outer">
-        <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeDasharray="2 5" />
-        {ticks.map((i) => (
-          <line key={i} x1="50" y1="3" x2="50" y2={i % 6 === 0 ? 10 : 7} stroke="currentColor" strokeOpacity={i % 6 === 0 ? 0.8 : 0.35} transform={`rotate(${i * 15} 50 50)`} />
-        ))}
-      </g>
-      <g className="ring-inner">
-        <circle cx="50" cy="50" r="33" fill="none" stroke="currentColor" strokeOpacity="0.5" />
-        <polygon points="50,20 76,65 24,65" fill="none" stroke="currentColor" strokeOpacity="0.45" />
-        <polygon points="50,80 24,35 76,35" fill="none" stroke="currentColor" strokeOpacity="0.45" />
-      </g>
-      <circle className="core" cx="50" cy="50" r="16" fill="url(#sigil-core)" />
-      <circle cx="50" cy="50" r="4" fill="#fff" />
-    </svg>
-  );
-}
 
 /** Reveals text character by character. Click to skip. */
 export function Typewriter({ text, speed = 18, className }: { text: string; speed?: number; className?: string }) {

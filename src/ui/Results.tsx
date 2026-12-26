@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import { fmtTime, type Game } from '../game/game';
 import { TRIALS, findTrial } from '../trials';
 import type { BugStatus } from '../game/state';
 import { CountUp } from './fx';
+import { Candle, Icon } from './art';
 
 const BUG_LABEL: Record<BugStatus, string> = {
   'fixed-proven': 'Proven & fixed',
@@ -114,7 +116,7 @@ export function Results({ game }: { game: Game }) {
           </button>
           {r.cleared && next && (
             <button className="btn primary" onClick={() => void game.execute(`start ${next.code}`)}>
-              Next: {next.title} →
+              Next: {next.title} <Icon name="play" size={12} />
             </button>
           )}
         </div>
@@ -123,14 +125,15 @@ export function Results({ game }: { game: Game }) {
   );
 }
 
-const TOAST_ICON: Record<string, string> = {
-  proven: '◆',
-  fixed: '✦',
-  regression: '⚠',
-  cleared: '♛',
-  rank: '▲',
-  unlock: '⚿',
-  info: '•',
+const TOAST_ICON: Record<string, ReactNode> = {
+  proven: <Icon name="eye" size={16} />,
+  fixed: <Icon name="check" size={16} />,
+  regression: <Icon name="warn" size={16} />,
+  cleared: <Icon name="star" size={16} />,
+  rank: <Icon name="star" size={16} />,
+  unlock: <Icon name="lock" size={16} />,
+  streak: <Candle size={9} />,
+  info: <Icon name="hint" size={16} />,
 };
 
 export function Toasts({ game }: { game: Game }) {
