@@ -129,3 +129,92 @@ test('the film about how it works is there and plays', async ({ page }) => {
   const length = () => page.locator('video').evaluate((v: HTMLVideoElement) => v.duration || 0);
   await expect.poll(length).toBeGreaterThan(60);
 });
+
+/** A save with the Lamplighter cleared, so there is something to show and to send. */
+async function withClearedTrial(page: Page) {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('devtrials:v1')) return;
+    const day = new Date().toLocaleDateString('en-CA');
+    const report = { trialId: 'gate-lamplighter', cleared: true, shippedAt: 1, elapsedMs: 1000, lines: [], score: 100 };
+    const lamp = { files: { 'lamps.js': '// changed' }, elapsedMs: 1000, events: [], focus: 10, hintsUsed: 0, commands: 1, opened: {}, proven: ['off-by-one'], fixed: ['off-by-one'], regressions: [], testsWritten: 1, reproduced: 0, failedRuns: 0, cleared: true, report };
+    localStorage.setItem('devtrials:v1', JSON.stringify({ version: 1, activeTrial: null, progress: { 'gate-lamplighter': lamp }, sageSeen: {}, visits: 1, activity: { [day]: 3 } }));
+  });
+}
+
+test('a profile can be shared with a link, and leaves the viewer’s own progress alone', async ({ page, browser, context }) => {
+  const errors = watchErrors(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await withClearedTrial(page);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'My profile' }).click();
+  await page.getByRole('button', { name: 'Copy my link' }).click();
+  await expect(page.getByRole('status')).toContainText('Add a name first');
+  await page.getByLabel('Name on your profile').fill('Ada <b>L</b>');
+  await page.getByRole('button', { name: 'Copy my link' }).click();
+  await expect(page.getByRole('status')).toContainText('Link copied');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download my card' }).click();
+  expect((await saved).suggestedFilename()).toBe('devtrials-card.png');
+
+  const friend = await (await browser.newContext()).newPage();
+  await friend.goto(link);
+  await expect(friend.getByRole('heading', { level: 1 })).toHaveText('Ada <b>L</b>');
+  await expect(friend.getByText('Self-reported.')).toBeVisible();
+  await expect(friend.locator('.badges')).toContainText('First Witness');
+  await friend.getByRole('button', { name: 'Try DevTrials' }).click();
+  await expect(friend.getByRole('button', { name: 'Begin at the Gate' })).toBeVisible();
+  expect(friend.url()).not.toContain('#');
+  expect(errors).toEqual([]);
+});
+
+test('the leaderboard ranks players, opens their profile, and sends an entry to GitHub', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  const r = (score: number) => ({ 'potion-shop': { score, proven: 3, fixed: 4, bugs: 4, at: '2027-01-02T10:00:00Z' } });
+  await context.route('https://raw.githubusercontent.com/**', (route) => route.fulfill({ json: { version: 1, players: { 1: { login: 'second', trials: r(70) }, 2: { login: 'first', trials: r(94) } } } }));
+  await context.route('https://github.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'GitHub' }));
+  await withClearedTrial(page);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.locator('.board tbody tr').first()).toContainText('first');
+
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('link', { name: 'Enter with GitHub' }).click();
+  const github = await popup;
+  await github.waitForURL(/NidhiIyer04\/devtrials\/issues\/new\?title=Leaderboard%20entry&body=.*devtrials%3A1%3A/);
+
+  await page.getByRole('link', { name: 'first' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('first');
+  await expect(page.getByText('Number 1 on the leaderboard')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the leaderboard copes when GitHub is down, and when nobody is on it', async ({ page, context }) => {
+  let status = 500;
+  await context.route('https://raw.githubusercontent.com/**', (route) => route.fulfill({ status, body: '' }));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await expect(page.getByRole('alert')).toContainText("didn't answer");
+  status = 404;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Nobody has made it up here yet')).toBeVisible();
+});
+
+test('an entry too long for a link is copied instead', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.route('https://raw.githubusercontent.com/**', (route) => route.fulfill({ status: 404 }));
+  await withClearedTrial(page);
+  // Runs after the one above, before the game reads the save.
+  await page.addInitScript(() => {
+    const save = JSON.parse(localStorage.getItem('devtrials:v1')!);
+    save.progress['gate-lamplighter'].files['notes.js'] = '//' + Array.from({ length: 900 }, () => Math.random().toString(36)).join('');
+    localStorage.setItem('devtrials:v1', JSON.stringify(save));
+  });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await page.getByRole('button', { name: 'Copy my entry' }).click();
+  const link = page.getByRole('link', { name: 'Open GitHub' });
+  await expect(link).toHaveAttribute('href', /issues\/new\?title=Leaderboard%20entry/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('devtrials:1:');
+});

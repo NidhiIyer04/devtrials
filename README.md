@@ -32,7 +32,11 @@ Designed and directed by **Nidhi Iyer**, built with AI pair-programming. The ide
 
 ## Play
 
-Everything runs in your browser: your code, the tests and Sage. Nothing is sent to a server.
+Everything runs in your browser: your code, the tests and Sage. Nothing is sent to a server unless you choose to enter the leaderboard.
+
+**Profile.** Add a name and share a link to your badges, scores and streak, or download them as a picture. The profile is stored inside the link itself, so there is no account.
+
+**Leaderboard.** Enter with a GitHub account. Your solution is sent as an issue on this repo, where GitHub Actions runs it again and adds your score if it clears. Your GitHub name and code are public.
 
 ```
 trials        list the trials
@@ -68,6 +72,7 @@ npm test          # engine + trial-design tests
 npm run build     # production build in dist/
 npm run test:e2e  # browser smoke tests on the production build (uses your installed Chrome)
 npm run og        # redraw the link preview image, public/og.jpg
+npm run build:checker  # bundle the program that checks leaderboard entries
 npm run film      # remake the film at /how/ (needs ffmpeg, takes about 3 minutes)
 ```
 

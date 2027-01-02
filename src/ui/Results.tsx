@@ -133,9 +133,15 @@ export function Results({ game }: { game: Game }) {
               Keep working
             </button>
           )}
-          <button className="btn line-ink" onClick={() => void game.execute('export')}>
-            Export my save
-          </button>
+          {r.cleared ? (
+            <button className="btn line-ink" onClick={() => game.setScreen('profile')}>
+              Share my profile
+            </button>
+          ) : (
+            <button className="btn line-ink" onClick={() => void game.execute('export')}>
+              Export my save
+            </button>
+          )}
         </div>
       </section>
     </div>
@@ -150,6 +156,7 @@ const TOAST_ICON: Record<Toast['kind'], ReactNode> = {
   rank: <Icon name="flag" size={22} />,
   unlock: <Icon name="check" size={22} />,
   streak: <Lantern size={20} />,
+  badge: <Icon name="star" size={22} />,
   info: <Icon name="check" size={22} />,
 };
 

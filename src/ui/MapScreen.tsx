@@ -6,7 +6,7 @@ import { CircleCard, StreakChip } from './cards';
 import { reducedMotion, spoken, useDialog, useMedia } from './fx';
 import { PATHS, REALM, type RealmNode } from './realm';
 import { TRIAL_LABEL, hereNode, nodeState, nodeTrials, trialState } from './status';
-import { REPO } from './TitleScreen';
+import { REPO } from '../board/submission';
 
 // The drawing is 1440 × 2860. Cards are placed on it in the same units, then turned into percentages.
 const MAP_W = 1440;

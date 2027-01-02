@@ -12,6 +12,8 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "types": ["vite/client"]
   },
   "include": ["src", "e2e", "tools", "vite.config.ts", "playwright.config.ts"]

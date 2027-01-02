@@ -2,7 +2,7 @@
 import { memo, useId, useMemo } from 'react';
 import type { Mood } from '../game/sage';
 import { useMedia } from './fx';
-import { beardMapSvg, beardTopSvg, gateSvg, patchSvg, pine, proofSceneSvg, sageSvg, seventyHeroSvg, valleyPhoneSvg, valleySvg } from './drawings';
+import { beardMapSvg, beardTopSvg, gateSvg, patchSvg, pine, proofSceneSvg, sageSvg, seventyHeroSvg, valleyPhoneSvg, valleySvg, badgeSvg } from './drawings';
 
 const useSvgId = () => `a${useId().replace(/[^\w]/g, '')}`;
 const html = (markup: string) => ({ __html: markup });
@@ -68,6 +68,13 @@ export const SageScene = memo(function SageScene({ mood, hot = false, className 
   return <svg className={`sage-scene mood-${mood} ${className}`} viewBox="0 0 560 900" preserveAspectRatio="xMidYMax meet" aria-hidden="true" dangerouslySetInnerHTML={html(markup)} />;
 });
 
+/** A badge, drawn as a small tarot card. */
+export const BadgeArt = memo(function BadgeArt({ badge }: { badge: string }) {
+  const id = useSvgId();
+  const markup = useMemo(() => badgeSvg(id, badge), [id, badge]);
+  return <svg className="badge-art" viewBox="0 0 200 300" aria-hidden="true" dangerouslySetInnerHTML={html(markup)} />;
+});
+
 /** A lantern: one is lit for every day you practise. */
 export function Lantern({ lit = true, size = 30, className = '' }: { lit?: boolean; size?: number; className?: string }) {
   return (
@@ -97,9 +104,10 @@ export function CardBack() {
 
 // ───────────── icons: one stroke weight, drawn for DevTrials ─────────────
 
-type IconName = 'play' | 'flag' | 'plus' | 'back' | 'lock' | 'branch' | 'check' | 'warn' | 'close' | 'glass';
+type IconName = 'star' | 'play' | 'flag' | 'plus' | 'back' | 'lock' | 'branch' | 'check' | 'warn' | 'close' | 'glass';
 
 const PATHS: Record<IconName, string> = {
+  star: 'M12 3.5l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.9l-5.3 3 1.2-6L3.4 9.8l6-.7z',
   play: 'M8 5.5v13l11-6.5z',
   flag: 'M6 21V4h11l-2.5 4L17 12H6',
   plus: 'M12 5v14M5 12h14',

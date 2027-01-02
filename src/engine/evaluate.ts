@@ -132,6 +132,37 @@ export function judge(trial: DebugTrial, results: JobResult[]): Verdict {
   };
 }
 
+export interface Grade {
+  cleared: boolean;
+  /** 0 to 100, before any hints are taken off. */
+  score: number;
+  investigation: number;
+  testing: number;
+  rootCause: number;
+  safety: number;
+}
+
+/** What a verdict is worth. The game and the leaderboard check both use this. */
+export function grade(trial: DebugTrial, v: Verdict): Grade {
+  const total = trial.bugs.length;
+  const investigation = new Set([...v.proven, ...v.fixed]).size / total;
+  const testing = v.proven.length / total;
+  const rootCause = v.fixed.length / total;
+  const safety = v.regressions.length === 0 ? 1 : v.regressions.length === 1 ? 0.5 : 0.2;
+  return {
+    cleared:
+      v.fixed.length >= trial.clearAt &&
+      v.regressions.length === 0 &&
+      v.loadErrors.length === 0 &&
+      (!trial.requireProof || v.fixed.every((b) => v.proven.includes(b))),
+    score: Math.round(100 * (0.25 * investigation + 0.25 * testing + 0.3 * rootCause + 0.2 * safety)),
+    investigation,
+    testing,
+    rootCause,
+    safety,
+  };
+}
+
 /** Lines changed between two versions of the project (a simple, order-aware line diff). */
 export function changeSize(before: FileMap, after: FileMap): { lines: number; files: number } {
   let lines = 0;

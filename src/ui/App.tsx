@@ -4,6 +4,9 @@ import { TitleScreen } from './TitleScreen';
 import { MapScreen } from './MapScreen';
 import { SeventyScreen } from './SeventyScreen';
 import { TrialScreen } from './TrialScreen';
+import { ProfileScreen } from './ProfileScreen';
+import { BoardScreen } from './BoardScreen';
+import { readAddress } from './address';
 import { Results, Toasts } from './Results';
 import { download } from './download';
 
@@ -47,11 +50,26 @@ export function App() {
     };
   }, [game]);
 
+  // Links to a profile: #p=… holds a shared one, #u=… names a player on the leaderboard.
+  useEffect(() => {
+    const open = () => {
+      const who = readAddress(location.hash);
+      if (who) game.visit(who);
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, [game]);
+  const visiting = game.visiting;
+  useEffect(() => {
+    if (!visiting && readAddress(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  }, [visiting, game.screen]);
+
   const inTrial = game.screen === 'trial' && game.trial && game.progress;
 
   return (
     <div className="app">
-      {inTrial ? <TrialScreen key={game.trial!.id} game={game} /> : game.screen === 'map' ? <MapScreen game={game} /> : game.screen === 'seventy' ? <SeventyScreen game={game} /> : <TitleScreen game={game} />}
+      {inTrial ? <TrialScreen key={game.trial!.id} game={game} /> : game.screen === 'map' ? <MapScreen game={game} /> : game.screen === 'seventy' ? <SeventyScreen game={game} /> : game.screen === 'profile' ? <ProfileScreen game={game} /> : game.screen === 'board' ? <BoardScreen game={game} /> : <TitleScreen game={game} />}
       {game.results && <Results game={game} />}
       <Toasts game={game} />
     </div>

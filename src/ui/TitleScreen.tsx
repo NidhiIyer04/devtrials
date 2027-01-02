@@ -4,10 +4,9 @@ import { findTrial } from '../trials';
 import { Valley, ValleyPhone } from './art';
 import { StreakPanel, sceneCard, type NodeState } from './cards';
 import { Typewriter, spoken, useMedia } from './fx';
+import { REPO } from '../board/submission';
 import { REALM } from './realm';
 import { hereNode, nextTrial, nodeState } from './status';
-
-export const REPO = 'https://github.com/NidhiIyer04/devtrials';
 
 /** Where the first cards sit on the beard: [card, x, y, width, caption]. */
 const DESK: [string, number, number, number, boolean][] = [
@@ -69,8 +68,11 @@ export function TitleScreen({ game }: { game: Game }) {
           <button className="link-btn" onClick={() => game.setScreen('seventy')}>
             The 75
           </button>
-          <button className="link-btn" onClick={() => void game.execute('import')}>
-            Load a save
+          <button className="link-btn" onClick={() => game.setScreen('profile')}>
+            My profile
+          </button>
+          <button className="link-btn" onClick={() => game.setScreen('board')}>
+            Leaderboard
           </button>
           <a className="link-btn" href={`${import.meta.env.BASE_URL}how/`}>
             Watch how it works

@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "og": "node tools/og.mjs",
     "film": "node tools/film.mjs",
+    "build:checker": "vite build --config tools/leaderboard/vite.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

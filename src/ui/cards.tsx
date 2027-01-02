@@ -27,12 +27,15 @@ export function CircleCard({ node, state, here = false }: { node: RealmNode; sta
 }
 
 /** The practice grid: one square per day, lit when you ran tests or cleared a trial. */
-export function LanternGrid({ activity, weeks = 20 }: { activity?: Record<string, number>; weeks?: number }) {
-  const grid = activityGrid(activity, weeks);
-  const s = computeStreak(activity);
+export function LanternGrid({ activity, weeks = 20, until }: { activity?: Record<string, number>; weeks?: number; until?: string }) {
+  // A shared profile ends on the day it was made, and only knows roughly how busy each day was.
+  const end = until ? new Date(`${until}T12:00:00`) : undefined;
+  const grid = activityGrid(activity, weeks, end);
+  const s = computeStreak(activity, end);
   const label = (k: string, n: number) => {
     const d = new Date(`${k}T12:00:00`);
     const when = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    if (until) return `${when}: ${n ? 'practised' : 'no practice'}`;
     return n ? `${when}: practised (${n} ${n === 1 ? 'run' : 'runs'})` : `${when}: no practice`;
   };
   return (

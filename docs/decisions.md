@@ -18,6 +18,10 @@ DevTrials was designed and directed by Nidhi Iyer and built with AI pair-program
 
 **Saves stay on the device**, with export and import, so there's no account to make.
 
+**A profile is a link, not an account.** Everything on it is packed after the `#`, which browsers don't send to servers. That makes it self-reported, and the page says so.
+
+**The leaderboard checks code, not claims.** An entry is a GitHub issue holding the player's changed files. One job runs them with the game's own engine and scoring, in a container with no network, no secrets and a read-only disk. A second job can write to the repo but never runs player code. Scores live on a separate `leaderboard` branch, so entries don't fill `main` with commits or redeploy the site. Only trials with code count, because the others are just an answer. It can't prove who wrote a solution: the trials and their fixes are open source, and a determined cheat could also forge the checker's output. The worst they gain is a false score, and it can be removed by hand.
+
 ## Sage
 
 **A mentor with a personality, never a cheerleader or a critic.** Sage is dry, funny and sarcastic about the bug, never about the player, and never gives the answer. Sage doesn't repeat a line.

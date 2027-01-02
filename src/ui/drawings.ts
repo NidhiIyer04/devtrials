@@ -180,3 +180,27 @@ export function gateSvg(id: string): string {
  <path d="M50 640V300C50 90 350 90 350 300V640Z" fill="#16302c"/><path d="M76 640V304C76 126 324 126 324 304V640Z" fill="#fbe9a6"/><g class="gate-patch" transform="translate(200 400) scale(.3)">${patchSvg}</g>
  ${half('left')}${half('right')}<g class="gate-lock"><circle cx="200" cy="440" r="50" fill="#f2b33d"/><circle cx="200" cy="428" r="14" fill="#16302c"/><path d="M193 434H207L214 468H186Z" fill="#16302c"/></g>`;
 }
+
+/** What is drawn on each badge, inside a 200 × 300 card. */
+const BADGE_ART: Record<string, (id: string) => string> = {
+  gate: () =>
+    '<path d="M48 216V126C48 54 152 54 152 126V216Z" fill="#16302c"/><path d="M60 216V128C60 70 140 70 140 128V216Z" fill="#fbe9a6"/><path d="M60 216V128C60 104 70 90 82 84V204Z" fill="#e2472c"/><path d="M140 216V128C140 104 130 90 118 84V204Z" fill="#a92b1b"/><path d="M82 204L60 232H140L118 204Z" fill="#fff6dc"/>',
+  witness: () => `<circle cx="100" cy="138" r="74" fill="#fbe9a6"/><g transform="translate(100 142) scale(.29)">${patchSvg}</g>`,
+  sweep: () =>
+    `<rect x="70" y="58" width="60" height="18" rx="5" fill="#f2b33d"/><path d="M76 76H124C124 92 150 92 150 116V206C150 220 142 226 130 226H70C58 226 50 220 50 206V116C50 92 76 92 76 76Z" fill="#9fd8c0"/><path d="M122 76H124C124 92 150 92 150 116V206C150 220 142 226 130 226H118C132 200 134 110 122 76Z" fill="#3b9a84"/>${[[84, 124, -20], [114, 156, 16], [82, 190, 8]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(.11)">${patchSvg}</g>`).join('')}`,
+  clean: () =>
+    '<path d="M100 60C120 76 144 82 160 82C162 150 142 202 100 226C58 202 38 150 40 82C56 82 80 76 100 60Z" fill="#fff6dc"/><path d="M100 60C120 76 144 82 160 82C162 150 142 202 100 226Z" fill="#dcc994"/><path d="M70 142L92 166L134 116" fill="none" stroke="#1d6b58" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>',
+  nohints: () =>
+    '<path d="M46 78H154C164 78 170 84 170 94V160C170 170 164 176 154 176H104L74 206V176H46C36 176 30 170 30 160V94C30 84 36 78 46 78Z" fill="#fff6dc"/><g fill="#16302c"><circle cx="68" cy="127" r="9"/><circle cx="100" cy="127" r="9"/><circle cx="132" cy="127" r="9"/></g><path d="M44 212L158 62" stroke="#e2472c" stroke-width="14" stroke-linecap="round"/>',
+  waker: (id) => `<circle cx="100" cy="146" r="76" fill="#ffb52e"/><g transform="translate(100 196) scale(.23)">${sageSvg(id, 'volcano', false)}</g>`,
+  lanterns: () =>
+    `<path d="M22 84Q100 124 178 84M34 158Q100 190 166 158" fill="none" stroke="#9fd8c0" stroke-width="4"/>${[[36, 92], [78, 104], [122, 104], [164, 92], [56, 168], [100, 176], [144, 168]]
+      .map(([x, y]) => `<g transform="translate(${x} ${y})"><path d="M-11 8L-6 0H6L11 8Z" fill="#e2472c"/><rect x="-10" y="8" width="20" height="25" fill="#fbe9a6"/><path d="M0 13C7 20 5 29 0 30C-5 29 -7 20 0 13Z" fill="#e2472c"/><rect x="-12" y="32" width="24" height="6" rx="2" fill="#e2472c"/></g>`)
+      .join('')}`,
+};
+
+/** A badge: a small tarot card with its own picture. viewBox 0 0 200 300. */
+export function badgeSvg(id: string, badge: string): string {
+  const hot = badge === 'waker';
+  return `<rect width="200" height="300" rx="16" fill="#fff6dc"/><rect x="9" y="9" width="182" height="282" rx="9" fill="${hot ? '#8d2413' : '#0b4541'}"/><rect x="17" y="17" width="166" height="266" rx="5" fill="none" stroke="#f2b33d" stroke-width="2.5"/>${BADGE_ART[badge]?.(id) ?? ''}`;
+}

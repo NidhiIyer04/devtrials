@@ -1,9 +1,10 @@
-import { buildEvaluationJobs, changeSize, judge, lineDiff, playerTestFiles, type Verdict } from '../engine/evaluate';
+import { buildEvaluationJobs, changeSize, grade, judge, lineDiff, playerTestFiles, type Verdict } from '../engine/evaluate';
 import { runInWorker } from '../engine/runner';
 import { isTestFile } from '../engine/paths';
 import { DEFAULT_AETHER_BUDGET, DEFAULT_FLUX_BUDGET, type FileMap, type Job } from '../engine/types';
 import { COMING_SOON, TRIALS, findTrial } from '../trials';
 import type { DebugTrial, ExploreTrial, ObjectiveCheck, PredictTrial, TrialDef } from '../trials/types';
+import { BADGES, GATE_TRIALS, cleanName, deservedBadges, rankTitle, type Profile } from './profile';
 import { moodFor, sageLine, type Mood, type SageEvent } from './sage';
 import {
   computeStreak,
@@ -26,11 +27,14 @@ export interface Line {
   text: string;
 }
 
-export type Screen = 'title' | 'map' | 'seventy' | 'trial';
+export type Screen = 'title' | 'map' | 'seventy' | 'trial' | 'profile' | 'board';
+
+/** Someone else's profile: from a link they shared, or a player on the leaderboard. */
+export type Visiting = { kind: 'link'; profile: Profile | null } | { kind: 'player'; login: string };
 
 export interface Toast {
   id: number;
-  kind: 'proven' | 'fixed' | 'regression' | 'cleared' | 'rank' | 'info' | 'unlock' | 'streak';
+  kind: 'proven' | 'fixed' | 'regression' | 'cleared' | 'rank' | 'info' | 'unlock' | 'streak' | 'badge';
   title: string;
   text: string;
 }
@@ -101,6 +105,8 @@ export class Game {
   history: string[] = [];
   hooks: Hooks = {};
 
+  /** Whose profile is open. Null means the player's own. */
+  visiting: Visiting | null = null;
   private nextLineId = 1;
   private nextToastId = 1;
   private listeners = new Set<() => void>();
@@ -116,6 +122,7 @@ export class Game {
     this.state = loadState();
     this.commands = this.buildCommands();
     this.state.visits += 1;
+    this.awardBadges(true);
     this.greet();
     this.persist();
   }
@@ -341,11 +348,9 @@ export class Game {
 
   rank(): { title: string; detail: string } {
     const cleared = (id: string) => Boolean(this.state.progress[id]?.cleared);
-    const gates = ['gate-locked', 'gate-lamplighter', 'gate-prediction'];
-    const gateDone = gates.filter(cleared).length;
+    const gateDone = GATE_TRIALS.filter(cleared).length;
     const market = cleared('potion-shop') ? 1 : 0;
-    if (gateDone < gates.length) return { title: 'Initiate', detail: `The Gate ${gateDone}/3` };
-    return { title: 'Apprentice', detail: `The Market ${market}/6` };
+    return { title: rankTitle(cleared), detail: gateDone < GATE_TRIALS.length ? `The Gate ${gateDone}/3` : `The Market ${market}/6` };
   }
 
   // ───────────── commands ─────────────
@@ -398,7 +403,9 @@ export class Game {
     add(['report'], { usage: 'report', help: 'Show your last report for this trial', run: () => this.cmdReport() });
     add(['restart'], { usage: 'restart --yes', help: 'Restart the current trial from scratch', run: (a) => this.cmdRestart(a) });
     add(['history'], { usage: 'history', help: 'Commands you have typed', run: () => this.history.slice(-30).forEach((h, i) => this.print(`${String(i + 1).padStart(4)}  ${h}`, 'dim')) });
-    add(['whoami', 'profile', 'rank'], { usage: 'whoami', help: 'Your rank and cleared trials', run: () => this.cmdWhoami() });
+    add(['profile'], { usage: 'profile', help: 'Your badges, and a page you can share', run: () => this.setScreen('profile') });
+    add(['leaderboard', 'board'], { usage: 'leaderboard', help: 'See who has proven the most', run: () => this.setScreen('board') });
+    add(['whoami', 'rank'], { usage: 'whoami', help: 'Your rank and cleared trials', run: () => this.cmdWhoami() });
     add(['export'], { usage: 'export', help: 'Download your save file', run: () => this.cmdExport() });
     add(['import'], { usage: 'import', help: 'Load a save file', run: () => this.cmdImport() });
     add(['about'], { usage: 'about', help: 'About DevTrials', run: () => this.cmdAbout() });
@@ -662,10 +669,33 @@ export class Game {
     }
     if (screen === 'map' && this.screen !== 'map') this.sage('climb');
     this.screen = screen;
+    this.visiting = null;
     this.results = null;
     this.eruption = null;
     this.reveal = null;
     this.persist();
+  }
+
+  /** Opens someone else's profile. */
+  visit(who: Visiting) {
+    this.setScreen('profile');
+    this.visiting = who;
+    this.emit();
+  }
+
+  rename(name: string) {
+    this.state.name = cleanName(name);
+    this.persist();
+  }
+
+  private awardBadges(quiet = false) {
+    const have = (this.state.badges ??= {});
+    for (const id of deservedBadges(this.state)) {
+      if (have[id]) continue;
+      have[id] = dayKey();
+      const b = BADGES.find((x) => x.id === id)!;
+      if (!quiet) this.toast('badge', `Badge: ${b.name}`, b.how);
+    }
   }
 
   dismissEruption() {
@@ -690,6 +720,7 @@ export class Game {
       if (after > 1 && after > before) this.toast('streak', `${after}-day streak`, "Today's lantern is lit. See you tomorrow.");
       else if (after === 1) this.toast('streak', 'A lantern is lit', 'Practise tomorrow to start a streak.');
     }
+    this.awardBadges();
   }
 
   get streak() {
@@ -1189,18 +1220,9 @@ export class Game {
     const total = t.bugs.length;
     const found = new Set([...v.proven, ...v.fixed]);
     const change = changeSize(t.files, p.files);
-    const cleared =
-      v.fixed.length >= t.clearAt &&
-      v.regressions.length === 0 &&
-      v.loadErrors.length === 0 &&
-      (!t.requireProof || v.fixed.every((b) => v.proven.includes(b)));
-    const investigation = found.size / total;
-    const testing = v.proven.length / total;
-    const rootCause = v.fixed.length / total;
-    const safety = v.regressions.length === 0 ? 1 : v.regressions.length === 1 ? 0.5 : 0.2;
-    const score = Math.round(
-      100 * (0.25 * investigation + 0.25 * testing + 0.3 * rootCause + 0.2 * safety) - p.hintsUsed * 2,
-    );
+    const g = grade(t, v);
+    const { cleared, investigation, testing, rootCause, safety } = g;
+    const score = g.score - p.hintsUsed * 2;
     const testsWritten = Math.max(0, playerTestFiles(p.files).reduce((n, f) => n + countTests(p.files[f]), 0) - playerTestFiles(t.files).reduce((n, f) => n + countTests(t.files[f]), 0));
 
     const lines: string[] = [];
@@ -1363,7 +1385,7 @@ export class Game {
     this.print('An open-source engineering arena. Investigate broken systems, prove bugs with tests,');
     this.print('fix them without breaking anything else.');
     this.blank();
-    this.print('Everything runs in your browser: your code, the tests, Sage. Nothing is sent anywhere.', 'dim');
+    this.print('Everything runs in your browser: your code, the tests, Sage. Nothing is sent anywhere unless you share it.', 'dim');
     this.print('Progress is saved in this browser. `export` downloads a save file.', 'dim');
   }
 }

@@ -67,6 +67,10 @@ export interface GameState {
   visits: number;
   /** Local date (YYYY-MM-DD) → practice actions that day (test runs, clears). */
   activity?: Record<string, number>;
+  /** The name on the player's shared profile. */
+  name?: string;
+  /** badge → the day it was earned. Kept even if the trial is restarted. */
+  badges?: Record<string, string>;
 }
 
 const STORAGE_KEY = 'devtrials:v1';
