@@ -91,3 +91,9 @@ test('link previews have an image that exists', async ({ page, request }) => {
   const res = await request.get('./og.jpg');
   expect(res.headers()['content-type']).toBe('image/jpeg');
 });
+
+test('the film about how it works is there and plays', async ({ page }) => {
+  await page.goto('./how/index.html');
+  const length = () => page.locator('video').evaluate((v: HTMLVideoElement) => v.duration || 0);
+  await expect.poll(length).toBeGreaterThan(60);
+});

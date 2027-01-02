@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How DevTrials works</title>
+<meta name="description" content="A short film about how DevTrials proves a bug, and how it runs code it can't trust.">
+<link rel="icon" href="../icon.svg">
+<style>
+body { margin: 0; background: #0d1029 radial-gradient(70rem 40rem at 50% 0, #2a1d4a, transparent); color: #ece4d0; font: 1.06rem/1.6 system-ui, sans-serif; }
+main { max-width: 60rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font: 400 clamp(2.2rem, 7vw, 3.6rem)/1.1 Georgia, serif; color: #f2c25a; margin: 1.5rem 0; }
+a { color: #f2c25a; }
+video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 3px solid #d9a441; border-radius: 12px; box-sizing: border-box; background: #0d1029; }
+details { border-bottom: 1px solid #2b305c; }
+summary { cursor: pointer; padding: 1rem 0; font-weight: 600; }
+details p { margin: 0 0 1.25rem; max-width: 62ch; }
+:focus-visible { outline: 2px solid #f2c25a; outline-offset: 3px; }
+.links { display: flex; gap: 1.5rem; margin: 1.5rem 0 2rem; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+<a href="../">DevTrials</a>
+<h1>How it works</h1>
+<video controls preload="metadata" poster="poster.jpg" src="film.mp4"></video>
+<p class="links"><a href="../">Play it</a><a href="https://github.com/NidhiIyer04/devtrials">Read the code</a><a href="https://github.com/NidhiIyer04/devtrials/blob/main/docs/decisions.md">Why it's built this way</a></p>
+<details>
+<summary>How does it know a test really proves the bug?</summary>
+<p>It runs your test on the original code, where it has to fail, and on a copy with only that bug fixed, where it has to pass.</p>
+</details>
+<details>
+<summary>What stops an infinite loop?</summary>
+<p>Your code runs in a Web Worker, away from the page. A counter added to every loop stops it at a limit, and a timer ends the worker if the counter can't.</p>
+</details>
+<details>
+<summary>Why isn't there a server?</summary>
+<p>Running strangers' code on a server is risky and costs money. Here it only runs in the browser of the person who wrote it.</p>
+</details>
+<details>
+<summary>Could someone cheat?</summary>
+<p>Yes. The answers are in the page's source, so this is for practice and not for exams.</p>
+</details>
+</main>
+</body>
+</html>

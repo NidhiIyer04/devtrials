@@ -2,7 +2,7 @@
 
 **Broken code. Hidden bugs. Prove every one.**
 
-**[Play it in your browser →](https://nidhiiyer04.github.io/devtrials/)**
+**[Play it in your browser →](https://nidhiiyer04.github.io/devtrials/)** or [watch how it works](https://nidhiiyer04.github.io/devtrials/how/) in under two minutes.
 
 ![The DevTrials gallery: tarot cards hung along a candle-lit hall](docs/screenshots/gallery.jpg)
 

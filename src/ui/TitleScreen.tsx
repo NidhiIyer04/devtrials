@@ -73,8 +73,11 @@ export function TitleScreen({ game }: { game: Game }) {
             <button className="link-btn" onClick={() => void game.execute('import')}>
               Load a save
             </button>
+            <a className="link-btn" href={`${import.meta.env.BASE_URL}how/`}>
+              Watch how it works
+            </a>
             <a className="link-btn" href={REPO} target="_blank" rel="noreferrer">
-              How it's built <Icon name="branch" size={14} />
+              See the code <Icon name="branch" size={14} />
             </a>
           </div>
         </nav>
