@@ -1,56 +1,67 @@
 import type { ReactNode } from 'react';
-import { fmtTime, type Game } from '../game/game';
+import { fmtTime, type Game, type Toast } from '../game/game';
 import { TRIALS, findTrial } from '../trials';
 import type { BugStatus } from '../game/state';
-import { CountUp } from './fx';
-import { Candle, Icon } from './art';
+import { Icon, Lantern, SageScene } from './art';
+import { CountUp, spoken, useDialog } from './fx';
 
-const BUG_LABEL: Record<BugStatus, string> = {
-  'fixed-proven': 'Proven & fixed',
-  fixed: 'Fixed, unproven',
-  proven: 'Proven, not fixed',
-  escaped: 'Escaped',
+const BUG_TAG: Record<BugStatus, [string, string]> = {
+  'fixed-proven': ['Proven and fixed', 'moss'],
+  fixed: ['Fixed, unproven', 'gold'],
+  proven: ['Proven, not fixed', 'gold'],
+  escaped: ['Escaped', 'deep'],
 };
+
+const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 
 export function Results({ game }: { game: Game }) {
   const r = game.results!;
   const t = findTrial(r.trialId);
   const next = t ? TRIALS[TRIALS.indexOf(t) + 1] : undefined;
   const grade = r.score >= 90 ? 'S' : r.score >= 75 ? 'A' : r.score >= 60 ? 'B' : r.score >= 40 ? 'C' : 'D';
+  const left = r.bugs?.filter((b) => b.status === 'escaped' || b.status === 'proven').length ?? 0;
+  const ref = useDialog<HTMLDivElement>(() => game.closeResults());
+  // The time and regressions have their own place in the layout.
+  const stats = r.stats?.filter((s) => s.label !== 'Time' && s.label !== 'Regressions');
 
   return (
-    <div className="results-backdrop" role="dialog" aria-modal="true" aria-label="Trial report">
-      <div className={`results ${r.cleared ? 'cleared' : 'shipped'}`}>
-        <div className="stamp">{r.cleared ? 'Trial cleared' : 'Shipped'}</div>
-        <p className="kicker">
-          {t?.label} · Engineering report
-        </p>
-        <h2>{t?.title}</h2>
+    <div className={`results ${r.cleared ? 'cleared' : 'shipped'}`} role="dialog" aria-modal="true" aria-label="Trial report" ref={ref}>
+      <div className="results-sage">
+        <SageScene mood={r.cleared ? 'proud' : game.sageMood} hot={!r.cleared} />
+        <p className="results-stamp">{r.cleared ? 'Trial cleared' : 'Shipped. Broken.'}</p>
+        <p className="bubble">{spoken(game.sageSays)}</p>
+      </div>
 
-        <div className="score-row">
-          <div className={`grade g-${grade}`}>{grade}</div>
-          <div className="score">
-            <span className="num">
-              <CountUp to={r.score} />
-            </span>
-            <span className="muted">/ 100</span>
+      <section className="report">
+        <div className="report-head">
+          <div className="grade" aria-label={`Grade ${grade}`}>
+            {grade}
           </div>
-          <div className="time">
-            <span className="muted small">Time</span>
-            <span>{fmtTime(r.elapsedMs)}</span>
+          <div className="report-name">
+            <h2>{t?.title}</h2>
+            <span>Engineering report · {t?.label}</span>
+          </div>
+          <div className="report-score">
+            <b>
+              <CountUp to={r.score} />
+              <small> / 100</small>
+            </b>
+            <span>
+              {fmtTime(r.elapsedMs)} of {t?.minutes}:00
+            </span>
           </div>
         </div>
 
         {r.signals && r.signals.length > 0 && (
           <div className="signals">
             {r.signals.map((s, i) => (
-              <div key={s.label} className="signal">
-                <div className="sig-head">
-                  <span>{s.label}</span>
-                  <span className="muted">{s.level}</span>
+              <div key={s.label}>
+                <div>
+                  <b>{s.label}</b>
+                  <span>{s.level}</span>
                 </div>
                 <div className="sig-track">
-                  <div className="sig-fill" style={{ width: `${Math.round(s.ratio * 100)}%`, animationDelay: `${0.3 + i * 0.12}s` }} />
+                  <div className={s.ratio >= 0.7 ? '' : s.ratio >= 0.4 ? 'mid' : 'low'} style={{ width: `${Math.round(s.ratio * 100)}%`, animationDelay: `${0.2 + i * 0.08}s` }} />
                 </div>
               </div>
             ))}
@@ -59,39 +70,34 @@ export function Results({ game }: { game: Game }) {
 
         {r.bugs && r.bugs.length > 0 && (
           <div className="rbugs">
-            <div className="card-title">Anomalies</div>
+            <h3>What was hiding</h3>
             {r.bugs.map((b) => (
-              <details key={b.title} className={`rbug ${b.status}`}>
+              <details key={b.title}>
                 <summary>
-                  <span className="rb-title">{b.title}</span>
-                  <span className={`tag ${b.status}`}>{BUG_LABEL[b.status]}</span>
+                  <span>{b.title}</span>
+                  <span className={`tag ${BUG_TAG[b.status][1]}`}>{BUG_TAG[b.status][0]}</span>
                 </summary>
                 <p>{b.explanation}</p>
               </details>
             ))}
-          </div>
-        )}
-
-        {r.regressions && r.regressions.length > 0 && (
-          <div className="regressions">
-            <div className="reg-title">⚠ Regressions shipped</div>
-            {r.regressions.map((x) => (
-              <div key={x} className="reg">
-                {x}
+            {r.regressions?.map((x) => (
+              <div key={x} className="rbug-row">
+                <span>{x}</span>
+                <span className="tag deep">Regression shipped</span>
               </div>
             ))}
           </div>
         )}
 
-        {r.stats && (
-          <div className="rstats">
-            {r.stats.map((s) => (
+        {stats && (
+          <dl className="rstats">
+            {stats.map((s) => (
               <div key={s.label}>
-                <span className="muted small">{s.label}</span>
-                <span>{s.value}</span>
+                <dt>{s.label}</dt>
+                <dd>{s.value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         )}
 
         {r.timeline && r.timeline.length > 0 && (
@@ -100,51 +106,63 @@ export function Results({ game }: { game: Game }) {
             <ol>
               {r.timeline.map((e, i) => (
                 <li key={i}>
-                  <span className="muted">{fmtTime(e.t)}</span> {e.text}
+                  <b>{fmtTime(e.t)}</b> {e.text}
                 </li>
               ))}
             </ol>
           </details>
         )}
 
-        <div className="row results-actions">
-          <button className="btn ghost" onClick={() => game.closeResults()}>
-            Keep working
+        <div className="results-actions">
+          {r.cleared && next ? (
+            <button className="btn red" data-autofocus onClick={() => void game.execute(`start ${next.code}`)}>
+              Next: {next.title}
+            </button>
+          ) : (
+            !r.cleared && (
+              <button className="btn red" data-autofocus onClick={() => game.closeResults()}>
+                {left > 0 ? `Catch the other ${left === 1 ? 'one' : (WORDS[left] ?? left)}` : 'Back to the code'}
+              </button>
+            )
+          )}
+          <button className={`btn ${r.cleared && !next ? 'red' : 'line-ink'}`} onClick={() => game.setScreen('map')}>
+            Back to the Realm
           </button>
-          <button className="btn ghost" onClick={() => game.setScreen('map')}>
-            The Realm
-          </button>
-          {r.cleared && next && (
-            <button className="btn primary" onClick={() => void game.execute(`start ${next.code}`)}>
-              Next: {next.title} <Icon name="play" size={12} />
+          {r.cleared && (
+            <button className="btn line-ink" onClick={() => game.closeResults()}>
+              Keep working
             </button>
           )}
+          <button className="btn line-ink" onClick={() => void game.execute('export')}>
+            Export my save
+          </button>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
 
-const TOAST_ICON: Record<string, ReactNode> = {
-  proven: <Icon name="eye" size={16} />,
-  fixed: <Icon name="check" size={16} />,
-  regression: <Icon name="warn" size={16} />,
-  cleared: <Icon name="star" size={16} />,
-  rank: <Icon name="star" size={16} />,
-  unlock: <Icon name="lock" size={16} />,
-  streak: <Candle size={9} />,
-  info: <Icon name="hint" size={16} />,
+const TOAST_ICON: Record<Toast['kind'], ReactNode> = {
+  proven: <Icon name="check" size={22} />,
+  fixed: <Icon name="check" size={22} />,
+  regression: <Icon name="warn" size={22} />,
+  cleared: <Icon name="flag" size={22} />,
+  rank: <Icon name="flag" size={22} />,
+  unlock: <Icon name="check" size={22} />,
+  streak: <Lantern size={20} />,
+  info: <Icon name="check" size={22} />,
 };
 
 export function Toasts({ game }: { game: Game }) {
+  if (game.reveal || game.eruption || game.results) return null;
   return (
     <div className="toasts" aria-live="polite">
       {game.toasts.map((t) => (
         <div key={t.id} className={`toast ${t.kind}`}>
-          <span className="t-icon">{TOAST_ICON[t.kind]}</span>
+          {TOAST_ICON[t.kind]}
           <div>
-            <div className="t-title">{t.title}</div>
-            {t.text && <div className="t-text">{t.text}</div>}
+            <b>{t.title}</b>
+            {t.text && <p>{t.text}</p>}
           </div>
         </div>
       ))}

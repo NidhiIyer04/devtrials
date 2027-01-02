@@ -1,85 +1,65 @@
 import { useEffect, useRef, useState } from 'react';
 
-const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Drifting embers behind the title and map screens. Lightweight canvas, pauses when hidden. */
-export function Embers({ density = 70 }: { density?: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-
+export function useMedia(query: string) {
+  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas || reducedMotion()) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    let w = 0;
-    let h = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const resize = () => {
-      w = canvas.clientWidth;
-      h = canvas.clientHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    type P = { x: number; y: number; r: number; vy: number; vx: number; life: number; max: number; hue: number };
-    const spawn = (anywhere: boolean): P => ({
-      x: Math.random() * w,
-      y: anywhere ? Math.random() * h : h + 10,
-      r: Math.random() * 1.6 + 0.4,
-      vy: -(Math.random() * 0.35 + 0.12),
-      vx: (Math.random() - 0.5) * 0.15,
-      life: 0,
-      max: 500 + Math.random() * 700,
-      hue: Math.random() < 0.8 ? 38 : 16,
-    });
-    const ps: P[] = Array.from({ length: density }, () => spawn(true));
-    let raf = 0;
-    let t = 0;
-    const frame = () => {
-      t++;
-      ctx.clearRect(0, 0, w, h);
-      for (let i = 0; i < ps.length; i++) {
-        const p = ps[i];
-        p.life++;
-        p.y += p.vy;
-        p.x += p.vx + Math.sin((t + i * 37) / 90) * 0.12;
-        const fade = Math.min(1, p.life / 80) * Math.max(0, 1 - p.life / p.max);
-        if (p.life > p.max || p.y < -10) {
-          ps[i] = spawn(false);
-          continue;
-        }
-        ctx.beginPath();
-        ctx.fillStyle = `hsla(${p.hue}, 80%, 62%, ${0.55 * fade})`;
-        ctx.shadowColor = `hsla(${p.hue}, 90%, 60%, ${0.8 * fade})`;
-        ctx.shadowBlur = 8;
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    const onVis = () => {
-      cancelAnimationFrame(raf);
-      if (!document.hidden) raf = requestAnimationFrame(frame);
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [density]);
-
-  return <canvas ref={ref} className="embers" aria-hidden="true" />;
+    const m = window.matchMedia(query);
+    const on = () => setMatch(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [query]);
+  return match;
 }
 
-/** Sage has no face or body: a living sigil that pulses when Sage speaks. */
+/** Keeps keyboard focus inside a dialog, closes it on Escape, and gives focus back afterwards. */
+export function useDialog<T extends HTMLElement>(onClose: () => void) {
+  const ref = useRef<T>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const el = ref.current;
+    const before = document.activeElement as HTMLElement | null;
+    const items = () => [...(el?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input, summary') ?? [])].filter((x) => x.offsetParent !== null);
+    (el?.querySelector<HTMLElement>('[data-autofocus]') ?? items()[0])?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close.current();
+      } else if (e.key === 'Tab') {
+        const all = items();
+        if (!all.length) return;
+        const first = all[0];
+        const last = all[all.length - 1];
+        const at = document.activeElement;
+        if (!el?.contains(at)) {
+          e.preventDefault();
+          first.focus();
+        } else if (e.shiftKey && at === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && at === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+  return ref;
+}
 
-/** Reveals text character by character. Click to skip. */
-export function Typewriter({ text, speed = 18, className }: { text: string; speed?: number; className?: string }) {
+/** Sage's lines mark commands with backticks for the console. Out loud, they become quotes. */
+export const spoken = (text: string) => text.replace(/`([^`]+)`/g, '“$1”');
+
+/** Reveals text letter by letter without moving anything around it. Click to skip. */
+export function Typewriter({ text, speed = 16 }: { text: string; speed?: number }) {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (reducedMotion()) {
@@ -99,9 +79,12 @@ export function Typewriter({ text, speed = 18, className }: { text: string; spee
     return () => clearInterval(id);
   }, [text, speed]);
   return (
-    <span className={className} onClick={() => setN(text.length)}>
-      {text.slice(0, n)}
-      {n < text.length && <span className="caret">▍</span>}
+    <span onClick={() => setN(text.length)}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {text.slice(0, n)}
+        <span className="unsaid">{text.slice(n)}</span>
+      </span>
     </span>
   );
 }

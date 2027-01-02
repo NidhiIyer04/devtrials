@@ -31,6 +31,8 @@ Not puzzles with one right answer. Real JavaScript runs in the browser against h
 - Trials: The Gate (G1 Locked Gate, G2 Lamplighter, G3 Prediction) and Trial 001 The Potion Shop. Twelve more Circles plus a Grand Trial are designed but sealed.
 - Terminology: **Flux** = computational work, **Aether** = memory allocated, **Focus** = hint budget, **Circles** = disciplines on the Realm map, **anomaly** = a hidden bug.
 - Mentor **Sage**: no gender (name or they/them only), funny-sarcastic but never demotivating, never repeats a line.
+- **The DevTrials 75**: a curated list across 16 interview topics (docs/interview-coverage.md). Four are playable; the page labels the rest as planned.
+- Sage's temper: grumpy, then furious on a regression, erupting on a repeat or a broken ship, gentle when the player is stuck. Angry at the bug, never the person.
 - Streak: a day counts when the player runs tests or clears a trial. Shown GitHub-style (heatmap, current and longest streak).
 - Must stay light and must never freeze the browser. Real languages, not a DSL. Near-zero hosting cost. Fully open source (AGPL-3.0).
 - Undecided: multiplayer, more languages, monetisation.
@@ -50,7 +52,7 @@ Not puzzles with one right answer. Real JavaScript runs in the browser against h
 
 1. Prove, don't guess: every claim the player makes is backed by a test.
 2. Real code, real stakes: hidden bugs, sealed regressions, honest reports.
-3. Mentor, not judge: Sage teases, never shames.
+3. Mentor, not judge: Sage teases and even erupts, but only at the bug.
 4. Light enough for any laptop or phone; free to host.
 5. Show the thinking: the product explains how it works and why it was built this way.
 

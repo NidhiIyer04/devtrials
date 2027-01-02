@@ -11,7 +11,11 @@ export function Terminal({ game }: { game: Game }) {
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    const toEnd = () => (el.scrollTop = el.scrollHeight);
+    toEnd();
+    // Lines get taller when the font arrives on a first visit.
+    if (document.fonts.status === 'loading') void document.fonts.ready.then(toEnd);
   }, [lastId, game.busy]);
 
   // After a command typed here finishes, keep the prompt focused (but never steal focus from the code panel).

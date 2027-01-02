@@ -24,7 +24,7 @@ export const lockedGate: ExploreTrial = {
   objectives: [
     { text: 'Read README.txt', check: 'read' },
     { text: 'Find all three parts of the passphrase', check: 'parts' },
-    { text: 'unlock the gate', check: 'unlocked' },
+    { text: 'Unlock the gate', check: 'unlocked' },
   ],
   passphrase: 'prove before fixing',
   files: {
@@ -164,7 +164,7 @@ export const lamplighter: DebugTrial = {
     { text: 'Read lamps.js', check: 'read' },
     { text: 'Write a test that fails because of the bug', check: 'proven' },
     { text: 'Fix lamps.js without breaking anything', check: 'fixed' },
-    { text: 'ship it', check: 'shipped' },
+    { text: 'Ship it', check: 'shipped' },
   ],
   files: {
     'lamps.js': lampsBuggy,
@@ -239,8 +239,8 @@ export const prediction: PredictTrial = {
   ],
   objectives: [
     { text: 'Read scroll.js', check: 'read' },
-    { text: 'predict its output', check: 'predicted' },
-    { text: 'run scroll.js to check', check: 'ranScript' },
+    { text: 'Predict its output', check: 'predicted' },
+    { text: 'Run scroll.js to check', check: 'ranScript' },
   ],
   scriptFile: 'scroll.js',
   expected: ['4', '22', '3'],

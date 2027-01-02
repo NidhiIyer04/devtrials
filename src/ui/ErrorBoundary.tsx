@@ -1,6 +1,6 @@
 import { Component, useState, type ReactNode } from 'react';
 import { clearSavedState, rawSave } from '../game/state';
-import { Sage } from './art';
+import { Patch, SageScene } from './art';
 import { download } from './download';
 
 interface Props {
@@ -40,7 +40,7 @@ export function EditorFailed({ error }: { error: unknown }) {
           : 'The code editor hit an error and closed.'}
       </p>
       <p>Your saved progress is safe.</p>
-      <button className="btn primary" onClick={() => location.reload()}>
+      <button className="btn red" onClick={() => location.reload()}>
         Reload DevTrials
       </button>
     </div>
@@ -55,16 +55,18 @@ export function CrashScreen({ error }: { error: unknown }) {
     <main className="crash-screen" role="alert">
       {/* If the art itself is what broke, carry on without it. */}
       <ErrorBoundary fallback={() => null}>
-        <Sage pose="facepalm" size={150} />
+        <SageScene mood="gentle" />
+        <Patch size={200} />
       </ErrorBoundary>
+      <div className="crash-text">
       <h1>A bug got out</h1>
       <p className="crash-line">This one is ours, not yours. DevTrials hit an error and had to stop.</p>
       <div className="crash-actions">
-        <button className="btn primary big" onClick={() => location.reload()}>
+        <button className="btn red big" onClick={() => location.reload()}>
           Reload DevTrials
         </button>
         {save && (
-          <button className="btn" onClick={() => download('devtrials-save.json', save)}>
+          <button className="btn line big" onClick={() => download('devtrials-save.json', save)}>
             Download my save
           </button>
         )}
@@ -102,6 +104,7 @@ export function CrashScreen({ error }: { error: unknown }) {
       <a className="link-btn" href="https://github.com/NidhiIyer04/devtrials/issues" target="_blank" rel="noreferrer">
         Report it on GitHub
       </a>
+      </div>
     </main>
   );
 }

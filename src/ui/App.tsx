@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Game } from '../game/game';
 import { TitleScreen } from './TitleScreen';
 import { MapScreen } from './MapScreen';
+import { SeventyScreen } from './SeventyScreen';
 import { TrialScreen } from './TrialScreen';
 import { Results, Toasts } from './Results';
 import { download } from './download';
@@ -50,7 +51,7 @@ export function App() {
 
   return (
     <div className="app">
-      {inTrial ? <TrialScreen key={game.trial!.id} game={game} /> : game.screen === 'map' ? <MapScreen game={game} /> : <TitleScreen game={game} />}
+      {inTrial ? <TrialScreen key={game.trial!.id} game={game} /> : game.screen === 'map' ? <MapScreen game={game} /> : game.screen === 'seventy' ? <SeventyScreen game={game} /> : <TitleScreen game={game} />}
       {game.results && <Results game={game} />}
       <Toasts game={game} />
     </div>

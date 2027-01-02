@@ -4,7 +4,7 @@ import { isTestFile } from '../engine/paths';
 import { DEFAULT_AETHER_BUDGET, DEFAULT_FLUX_BUDGET, type FileMap, type Job } from '../engine/types';
 import { COMING_SOON, TRIALS, findTrial } from '../trials';
 import type { DebugTrial, ExploreTrial, ObjectiveCheck, PredictTrial, TrialDef } from '../trials/types';
-import { sageLine, type SageEvent } from './sage';
+import { moodFor, sageLine, type Mood, type SageEvent } from './sage';
 import {
   computeStreak,
   dayKey,
@@ -26,7 +26,7 @@ export interface Line {
   text: string;
 }
 
-export type Screen = 'title' | 'map' | 'trial';
+export type Screen = 'title' | 'map' | 'seventy' | 'trial';
 
 export interface Toast {
   id: number;
@@ -49,6 +49,8 @@ interface CommandDef {
 
 const MAX_LINES = 1500;
 const IDLE_MS = 4 * 60 * 1000;
+/** Runs without progress before Sage stops shouting and starts helping. */
+const STUCK_AFTER = 4;
 
 export function fmtTime(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -56,6 +58,9 @@ export function fmtTime(ms: number): string {
   const s = total % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
+
+const NUMBERS = ['No', 'One', 'Two', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'];
+const countBugs = (n: number) => `${NUMBERS[n] ?? n} ${n === 1 ? 'bug' : 'bugs'}`;
 
 const fmtNum = (n: number) => n.toLocaleString('en-US');
 
@@ -89,8 +94,10 @@ export class Game {
   /** Bumped when Sage speaks, so the UI can animate. */
   sageBeat = 0;
   sageSays = '';
-  /** What Sage last reacted to, so the art can pick a pose. */
-  sageEvent: SageEvent | null = null;
+  /** How Sage feels about it, so the art can pick a face. */
+  sageMood: Mood = 'calm';
+  /** The other big moment: something that worked is broken again. Cleared by the UI. */
+  eruption: { broke: string; count: number; at: number } | null = null;
   history: string[] = [];
   hooks: Hooks = {};
 
@@ -189,7 +196,7 @@ export class Game {
   sage(event: SageEvent, slots: Record<string, string | number> = {}) {
     const text = sageLine(event, this.state.sageSeen, slots);
     this.sageSays = text;
-    this.sageEvent = event;
+    this.sageMood = moodFor(event, this.failStreak >= STUCK_AFTER);
     this.sageBeat++;
     this.print(`[sage] ${text}`, 'sage');
   }
@@ -482,13 +489,15 @@ export class Game {
 
   private cmdLeave() {
     if (!this.trial) {
-      this.print('You are already in the hall. Type `trials`.', 'dim');
+      this.print('You are already outside. Type `trials`.', 'dim');
       return;
     }
     this.foldTime();
     this.print(`Left ${this.trial.title}. Your progress is saved.`, 'dim');
     this.state.activeTrial = null;
     this.screen = 'map';
+    this.failStreak = 0;
+    this.sage('climb');
     this.activeFile = null;
     this.openTabs = [];
   }
@@ -635,10 +644,13 @@ export class Game {
   toast(kind: Toast['kind'], title: string, text = '') {
     const toast = { id: this.nextToastId++, kind, title, text };
     this.toasts = [...this.toasts, toast].slice(-4);
-    setTimeout(() => {
+    const expire = () => {
+      // Messages wait behind the big full-screen moments, so they are not missed.
+      if (this.reveal || this.eruption || this.results) return void setTimeout(expire, 2500);
       this.toasts = this.toasts.filter((x) => x.id !== toast.id);
       this.emit();
-    }, kind === 'info' ? 3500 : 5500);
+    };
+    setTimeout(expire, kind === 'info' ? 3500 : 5500);
   }
 
   setScreen(screen: Screen) {
@@ -648,9 +660,17 @@ export class Game {
       this.activeFile = null;
       this.openTabs = [];
     }
+    if (screen === 'map' && this.screen !== 'map') this.sage('climb');
     this.screen = screen;
     this.results = null;
+    this.eruption = null;
+    this.reveal = null;
     this.persist();
+  }
+
+  dismissEruption() {
+    this.eruption = null;
+    this.emit();
   }
 
   dismissReveal() {
@@ -667,8 +687,8 @@ export class Game {
     activity[key] = (activity[key] ?? 0) + 1;
     if (first) {
       const after = computeStreak(activity).current;
-      if (after > 1 && after > before) this.toast('streak', `${after}-day streak`, 'Another candle lit. See you tomorrow.');
-      else if (after === 1) this.toast('streak', 'A candle is lit', 'Practise tomorrow to start a streak.');
+      if (after > 1 && after > before) this.toast('streak', `${after}-day streak`, "Today's lantern is lit. See you tomorrow.");
+      else if (after === 1) this.toast('streak', 'A lantern is lit', 'Practise tomorrow to start a streak.');
     }
   }
 
@@ -783,7 +803,7 @@ export class Game {
     const v = await this.evaluate(t, p);
     if (!v) return;
 
-    const before = { proven: [...p.proven], fixed: [...p.fixed], regressions: p.regressions.length };
+    const before = { proven: [...p.proven], fixed: [...p.fixed], regressions: [...p.regressions] };
 
     // Player and visible tests, grouped by file.
     const files = playerTestFiles(p.files);
@@ -832,27 +852,36 @@ export class Game {
     const newlyFixed = v.fixed.filter((b) => !before.fixed.includes(b));
     for (const b of newlyProven) this.event(`proved a bug (${t.bugs.find((x) => x.id === b)?.title})`);
     for (const b of newlyFixed) this.event(`fixed a bug (${t.bugs.find((x) => x.id === b)?.title})`);
-    if (v.regressions.length > before.regressions) this.event(`regression: ${v.regressions[0]}`);
+    const broke = v.regressions.filter((x) => !before.regressions.includes(x));
+    if (broke.length) {
+      this.event(`regression: ${broke[0]}`);
+      p.regressionCount = (p.regressionCount ?? 0) + 1;
+    }
     if (newlyProven.length) {
       const b = newlyProven[0];
       this.reveal = { number: v.proven.indexOf(b) + 1, witness: v.provenBy[b] ?? '', at: Date.now() };
     }
-    for (let i = 0; i < newlyFixed.length; i++) this.toast('fixed', 'Anomaly resolved', 'The sealed checks confirm a fix.');
-    if (v.regressions.length > before.regressions) this.toast('regression', 'Regression!', `Something that worked is broken: ${v.regressions[0]}`);
+    for (let i = 0; i < newlyFixed.length; i++) this.toast('fixed', 'Bug fixed', 'The sealed checks agree.');
+    if (broke.length) this.toast('regression', 'Regression!', `This worked before: ${broke[0]}`);
 
     const progress = newlyProven.length > 0 || newlyFixed.length > 0;
     this.failStreak = progress ? 0 : this.failStreak + (failed > 0 || v.loadErrors.length ? 1 : 0);
 
-    // One Sage reaction per run, most important first.
+    // One Sage reaction per run, most important first. Proving a bug always makes Sage proud, and a stuck player always gets kindness.
+    const stuck = this.failStreak >= STUCK_AFTER;
     const syntax = v.loadErrors.find((e) => e.includes('SyntaxError') || /\(line \d+/.test(e));
     if (syntax) {
       const where = syntax.match(/([\w/.-]+\.js) \(line (\d+)/);
       this.sage('syntaxError', { where: where ? `${where[1]} line ${where[2]}` : 'the error above' });
     } else if (v.fluxExceeded) this.sage('fluxExceeded');
-    else if (v.regressions.length > before.regressions) this.sage('regression');
     else if (newlyProven.length) this.sage('bugProven');
+    else if (broke.length && !stuck) {
+      const count = p.regressionCount ?? 1;
+      this.sage(count > 1 ? 'regressionAgain' : 'regression');
+      if (count > 1) this.eruption = { broke: broke[0], count, at: Date.now() };
+    } else if (broke.length) this.sage('struggling');
     else if (newlyFixed.length) this.sage(v.fixed.length === t.bugs.length && v.regressions.length === 0 ? 'allFixed' : 'bugFixed');
-    else if (this.failStreak >= 4 && !this.strugglingShown) {
+    else if (stuck && !this.strugglingShown) {
       this.strugglingShown = true;
       this.sage('struggling');
     } else if (failed > 0) this.sage('testsFailing', { failed });
@@ -1264,7 +1293,9 @@ export class Game {
     if (perfect) this.sage('shipPerfect');
     else if (cleared) this.sage('shipCleared');
     else if (v.fixed.length === 0 && v.proven.length === 0) this.sage('shipNothing');
-    else this.sage('shipPartial');
+    else if (v.regressions.length) this.sage('shipRegression');
+    else if (v.fixed.length < total) this.sage('shipEscaped', { escaped: countBugs(total - v.fixed.length) });
+    else this.sage('shipUnproven');
     this.announceRank(rankBefore);
     this.print(cleared ? 'You can keep improving this trial, or `trials` to move on.' : 'Keep going: fix what escaped and `ship` again.', 'dim');
   }

@@ -3,51 +3,22 @@
   width: 1200px;
   height: 630px;
   overflow: hidden;
-  background:
-    radial-gradient(60% 70% at 50% 45%, rgba(59, 31, 79, 0.75), transparent 75%),
-    linear-gradient(180deg, #0a0d24, #10142e 60%, #0b0e26);
-}
-.og-card {
-  position: absolute;
-  top: 82px;
-  width: 276px;
-  height: 466px;
-}
-.og-card.left {
-  left: 62px;
-  transform: perspective(1100px) rotateY(24deg);
-}
-.og-card.right {
-  right: 62px;
-  transform: perspective(1100px) rotateY(-24deg);
+  background: var(--p2);
 }
 .og-text {
   position: absolute;
-  inset: 58px 340px 0;
-  text-align: center;
+  left: 60px;
+  top: 52px;
 }
 .og .wordmark {
-  font-size: 104px;
-  white-space: nowrap;
+  font: 800 172px / 0.78 var(--display);
 }
 .og p {
-  margin: 20px 0 22px;
-  font-family: var(--serif);
+  margin-top: 30px;
   font-size: 36px;
+  font-weight: 700;
   line-height: 1.25;
-  color: #e2dbec;
 }
-.og-sage {
-  position: relative;
-  width: 200px;
-  margin: 0 auto;
-}
-.og-sage .patch-art {
-  position: absolute;
-  top: 0;
-  right: -62px;
-}
-.og *,
-.og *::before {
+.og * {
   animation: none !important;
 }

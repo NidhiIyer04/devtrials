@@ -45,6 +45,8 @@ export interface TrialProgress {
   provenBy?: Record<string, string>;
   fixed: string[];
   regressions: string[];
+  /** How many times a change has broken something that worked. Sage is counting. */
+  regressionCount?: number;
   lastRun?: LastRun;
   /** Explore trials: passphrase parts noticed. Predict trials: whether a prediction was made. */
   predicted?: boolean;

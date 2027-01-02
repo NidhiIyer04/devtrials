@@ -1,97 +1,95 @@
+import { useMemo } from 'react';
 import type { Game } from '../game/game';
 import { findTrial } from '../trials';
-import { Icon, Patch, Sage } from './art';
-import { CandleWall, CircleCard } from './cards';
-import { Embers, Typewriter } from './fx';
+import { Valley, ValleyPhone } from './art';
+import { StreakPanel, sceneCard, type NodeState } from './cards';
+import { Typewriter, spoken, useMedia } from './fx';
 import { REALM } from './realm';
+import { hereNode, nextTrial, nodeState } from './status';
 
-const REPO = 'https://github.com/NidhiIyer04/devtrials';
+export const REPO = 'https://github.com/NidhiIyer04/devtrials';
+
+/** Where the first cards sit on the beard: [card, x, y, width, caption]. */
+const DESK: [string, number, number, number, boolean][] = [
+  ['forge', 862, 616, 38, false],
+  ['library', 742, 662, 46, false],
+  ['market', 552, 690, 66, true],
+  ['gate', 352, 706, 74, true],
+];
+const PHONE: [string, number, number, number, boolean][] = [
+  ['library', 290, 462, 42, false],
+  ['market', 176, 440, 54, false],
+  ['gate', 66, 446, 50, false],
+];
 
 export function TitleScreen({ game }: { game: Game }) {
+  const phone = useMedia('(max-width: 760px), (max-aspect-ratio: 1/1)');
   const started = Object.keys(game.state.progress);
   const last = game.state.activeTrial ?? started[started.length - 1];
-  const resume = last ? findTrial(last) : undefined;
-  const firstTime = started.length === 0;
-  const rank = game.rank();
-  const wall = (ids: string[]) => ids.map((id) => REALM.find((n) => n.id === id)!);
+  const lastTrial = last ? findTrial(last) : undefined;
+  // Carry on with the last trial, unless it's finished and there is another to play.
+  const resume = lastTrial && game.state.progress[lastTrial.id]?.cleared ? (nextTrial(game) ?? lastTrial) : lastTrial;
+  const here = hereNode(game).id;
+  const states = REALM.map((n) => nodeState(game, n)).join();
+
+  const cards = useMemo(() => {
+    const st = states.split(',') as NodeState[];
+    return (phone ? PHONE : DESK)
+      .map(([id, x, y, w, cap]) => {
+        const i = REALM.findIndex((n) => n.id === id);
+        return sceneCard(REALM[i], st[i], id === here, x, y, w, cap);
+      })
+      .join('');
+  }, [phone, states, here]);
 
   return (
     <div className="screen title-screen">
-      <div className="hall-depth" aria-hidden="true">
-        <div className="hall-wall left">
-          {wall(['gate', 'library', 'mirror']).map((n) => (
-            <div className="hung" key={n.id}>
-              <CircleCard node={n} sealed={!n.trials.length} />
-            </div>
-          ))}
-        </div>
-        <div className="hall-wall right">
-          {wall(['market', 'watchtower', 'nightwatch']).map((n) => (
-            <div className="hung" key={n.id}>
-              <CircleCard node={n} sealed={!n.trials.length} />
-            </div>
-          ))}
-        </div>
-        <div className="hall-floor" />
-      </div>
-      <Embers density={46} />
+      {phone ? <ValleyPhone mood={game.sageMood} extra={cards} /> : <Valley mood={game.sageMood} cards={cards} walkerX={here === 'gate' ? 462 : 664} walkerY={here === 'gate' ? 826 : 806} />}
 
       <main className="title-stage">
         <h1 className="wordmark">
-          Dev<span>Trials</span>
+          Dev
+          <br />
+          Trials
         </h1>
         <p className="title-line">Broken code. Hidden bugs. Prove every one.</p>
-
-        <div className="title-cast">
-          <div className="title-sage">
-            <Patch className="patch-hover" size={54} />
-            <Sage pose={game.sageBeat % 2 ? 'cast' : 'idle'} size={150} />
-          </div>
-          {game.sageSays && (
-            <p className="sage-says" aria-live="polite">
-              <Typewriter text={game.sageSays} speed={20} />
-            </p>
-          )}
-        </div>
-
-        <nav className="title-actions" aria-label="Start">
-          {firstTime ? (
-            <button className="btn primary big" onClick={() => void game.execute('start G1')}>
-              Begin at the Gate
-            </button>
-          ) : (
-            resume && (
-              <button className="btn primary big" onClick={() => void game.execute(`start ${resume.code}`)}>
-                Continue: {resume.title}
-              </button>
-            )
-          )}
-          <div className="title-links">
-            <button className="link-btn" onClick={() => game.setScreen('map')}>
-              Walk the gallery
-            </button>
-            <button className="link-btn" onClick={() => void game.execute('import')}>
-              Load a save
-            </button>
-            <a className="link-btn" href={`${import.meta.env.BASE_URL}how/`}>
-              Watch how it works
-            </a>
-            <a className="link-btn" href={REPO} target="_blank" rel="noreferrer">
-              See the code <Icon name="branch" size={14} />
-            </a>
-          </div>
+        {resume ? (
+          <button className="btn red big" onClick={() => void game.execute(`start ${resume.code}`)}>
+            Continue: {resume.title}
+          </button>
+        ) : (
+          <button className="btn red big" onClick={() => void game.execute('start G1')}>
+            Begin at the Gate
+          </button>
+        )}
+        <nav className="title-links" aria-label="More">
+          <button className="link-btn" onClick={() => game.setScreen('map')}>
+            Climb the beard
+          </button>
+          <button className="link-btn" onClick={() => game.setScreen('seventy')}>
+            The 75
+          </button>
+          <button className="link-btn" onClick={() => void game.execute('import')}>
+            Load a save
+          </button>
+          <a className="link-btn" href={`${import.meta.env.BASE_URL}how/`}>
+            Watch how it works
+          </a>
         </nav>
-
-        <section className="title-streak" aria-label="Your streak">
-          <CandleWall activity={game.state.activity} weeks={20} />
-          <p className="rank-line">
-            {rank.title} · {rank.detail}
-          </p>
-        </section>
+        <StreakPanel activity={game.state.activity} />
       </main>
 
+      {game.sageSays && (
+        <p className="bubble title-says" aria-live="polite">
+          <Typewriter key={game.sageBeat} text={spoken(game.sageSays)} speed={20} />
+        </p>
+      )}
+
       <footer className="title-foot">
-        Designed and directed by Nidhi Iyer · built with AI pair-programming · open source, runs entirely in your browser
+        Designed and directed by Nidhi Iyer · built with AI pair-programming ·{' '}
+        <a href={REPO} target="_blank" rel="noreferrer">
+          see the code
+        </a>
       </footer>
     </div>
   );

@@ -1,134 +1,83 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Game } from '../game/game';
-import { COMING_SOON, findTrial, type TrialDef } from '../trials';
-import { Icon, Patch } from './art';
-import { CandleWall, CircleCard } from './cards';
-import { Embers } from './fx';
-import { REALM, type RealmNode } from './realm';
+import { COMING_SOON, type TrialDef } from '../trials';
+import { BeardMap, Icon, Patch, Sage } from './art';
+import { CircleCard, StreakChip } from './cards';
+import { reducedMotion, spoken, useDialog, useMedia } from './fx';
+import { PATHS, REALM, type RealmNode } from './realm';
+import { TRIAL_LABEL, hereNode, nodeState, nodeTrials, trialState } from './status';
+import { REPO } from './TitleScreen';
 
-type NodeState = 'cleared' | 'open' | 'sealed';
+// The drawing is 1440 × 2860. Cards are placed on it in the same units, then turned into percentages.
+const MAP_W = 1440;
+const MAP_H = 2860;
+const CARD_W = 132;
+const CARD_H = 223;
+const mapX = (n: RealmNode) => 720 + (n.x - 300) * 2.05;
+const mapY = (n: RealmNode) => 690 + (n.y - 100) * 2.3;
 
-function trialStatus(game: Game, t: TrialDef): { key: string; label: string } {
-  const p = game.state.progress[t.id];
-  if (p?.cleared) return { key: 'cleared', label: 'Cleared' };
-  if (p?.report) return { key: 'shipped', label: 'Shipped' };
-  if (p) return { key: 'progress', label: 'In progress' };
-  return { key: 'new', label: 'Unopened' };
-}
-
-function nodeState(game: Game, n: RealmNode): NodeState {
-  if (!n.trials.length) return 'sealed';
-  const all = n.trials.map((c) => findTrial(c)).filter(Boolean) as TrialDef[];
-  return all.every((t) => game.state.progress[t.id]?.cleared) ? 'cleared' : 'open';
-}
-
-function useMedia(query: string) {
-  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia(query);
-    const on = () => setMatch(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, [query]);
-  return match;
-}
-
-/** Depth between pairs of cards in the hall, in px. */
-const STEP = 560;
-const DEPTH = Math.ceil(REALM.length / 2) * STEP;
+const TRAILS = `<g fill="none" stroke="#16302c" stroke-width="5" stroke-dasharray="2 15" stroke-linecap="round">${PATHS.map(([from, to]) => {
+  const [a, b] = [from, to].map((id) => REALM.find((n) => n.id === id)!);
+  const [x1, y1, x2, y2] = [mapX(a), mapY(a) + CARD_H / 2, mapX(b), mapY(b) + CARD_H / 2];
+  const mid = (y1 + y2) / 2;
+  return `<path d="M${x1} ${y1}C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}" ${from === 'gate' ? 'stroke="#b8321d"' : 'opacity=".55"'}/>`;
+}).join('')}</g>`;
 
 export function MapScreen({ game }: { game: Game }) {
-  const flat = useMedia('(max-width: 760px), (prefers-reduced-motion: reduce)');
+  const flat = useMedia('(max-width: 900px)');
   const [sel, setSel] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const world = useRef<HTMLDivElement>(null);
-  const rank = game.rank();
-
-  // Scrolling walks the camera down the hall.
-  useEffect(() => {
-    const el = scroller.current;
-    if (flat || !el) return;
-    let raf = 0;
-    const apply = () => {
-      raf = 0;
-      const max = el.scrollHeight - el.clientHeight || 1;
-      world.current?.style.setProperty('--cam', String((el.scrollTop / max) * (DEPTH - STEP * 0.6)));
-    };
-    const on = () => {
-      if (!raf) raf = requestAnimationFrame(apply);
-    };
-    apply();
-    el.addEventListener('scroll', on, { passive: true });
-    return () => {
-      el.removeEventListener('scroll', on);
-      cancelAnimationFrame(raf);
-    };
-  }, [flat]);
-
-  // Keyboard focus on a card walks you to it.
-  const walkTo = useCallback(
-    (i: number) => {
-      const el = scroller.current;
-      if (flat || !el) return;
-      const max = el.scrollHeight - el.clientHeight;
-      const z = Math.floor(i / 2) * STEP;
-      el.scrollTo({ top: Math.max(0, Math.min(max, (z / (DEPTH - STEP * 0.6)) * max)), behavior: 'smooth' });
-    },
-    [flat],
-  );
-
-  const enter = (code: string) => {
-    if (flat) return void game.execute(`start ${code}`);
-    setEntering(true);
-    window.setTimeout(() => void game.execute(`start ${code}`), 620);
-  };
-
+  const here = hereNode(game).id;
   const node = sel ? REALM.find((n) => n.id === sel) : undefined;
 
+  // You arrive where you left off, and climb from there.
+  useEffect(() => {
+    const el = scroller.current;
+    const card = el?.querySelector<HTMLElement>('.stop.here');
+    if (!el || !card || flat) return;
+    el.scrollTop += card.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom + el.clientHeight * 0.14;
+  }, [flat]);
+
+  const enter = (code: string) => {
+    if (reducedMotion()) return void game.execute(`start ${code}`);
+    setEntering(true);
+    window.setTimeout(() => void game.execute(`start ${code}`), 420);
+  };
+
+  const stops = REALM.map((n) => (
+    <Stop key={n.id} game={game} node={n} here={n.id === here} flat={flat} says={!flat && n.id === here ? game.sageSays : ''} onOpen={() => setSel(n.id)} />
+  ));
+
   return (
-    <div className={`screen gallery-screen ${flat ? 'flat' : 'deep'}`}>
-      <header className="hud gallery-hud">
-        <button className="hud-btn" onClick={() => game.setScreen('title')}>
-          <Icon name="back" size={15} /> DevTrials
+    <div className={`screen map-screen ${flat ? 'flat' : 'climb'}`}>
+      <header className="topbar">
+        <button className="bar-btn" onClick={() => game.setScreen('title')}>
+          <Icon name="back" size={18} /> DevTrials
         </button>
-        <h1 className="hud-title">The Gallery</h1>
-        <div className="hud-right">
-          <CandleWall activity={game.state.activity} compact weeks={8} />
-          <span className="rank-chip">{rank.title}</span>
+        <h1>The Realm</h1>
+        <div className="bar-right">
+          <button className="bar-btn" onClick={() => game.setScreen('seventy')}>
+            The 75
+          </button>
+          <StreakChip activity={game.state.activity} />
+          <span className="tag moon wide-only">{game.rank().title}</span>
         </div>
       </header>
 
-      <div className="gallery-scroll" ref={scroller}>
+      <div className="map-scroll" ref={scroller}>
         {flat ? (
-          <div className="card-wall">
-            {REALM.map((n) => (
-              <Hung key={n.id} game={game} node={n} onOpen={() => setSel(n.id)} />
-            ))}
-          </div>
-        ) : (
-          <div className="hall-track" style={{ height: `calc(100% + ${DEPTH * 1.1}px)` }}>
-            <div className="hall-view">
-              <Embers density={36} />
-              <div className="hall" ref={world}>
-                <div className="hall-floor" />
-                {REALM.map((n, i) => (
-                  <div
-                    key={n.id}
-                    className={`hall-slot ${i % 2 ? 'right' : 'left'}`}
-                    style={{ ['--z' as string]: Math.floor(i / 2) * STEP + 240 }}
-                  >
-                    <Hung game={game} node={n} onOpen={() => setSel(n.id)} onFocus={() => walkTo(i)} />
-                  </div>
-                ))}
-                <div className="hall-end" style={{ ['--z' as string]: DEPTH + 200 }}>
-                  <p>More Circles are being forged.</p>
-                </div>
-              </div>
-              <p className="scroll-hint" aria-hidden="true">
-                Scroll to walk the hall
-              </p>
+          <>
+            <div className="flat-sage" aria-hidden="true">
+              <Sage mood={game.sageMood} beard />
             </div>
+            <p className="bubble flat-says">{spoken(game.sageSays)}</p>
+            <div className="card-wall">{stops}</div>
+          </>
+        ) : (
+          <div className="map-track">
+            <BeardMap mood={game.sageMood} extra={TRAILS} />
+            {stops}
           </div>
         )}
       </div>
@@ -138,98 +87,96 @@ export function MapScreen({ game }: { game: Game }) {
   );
 }
 
-function Hung({ game, node, onOpen, onFocus }: { game: Game; node: RealmNode; onOpen: () => void; onFocus?: () => void }) {
+function Stop({ game, node, here, flat, says, onOpen }: { game: Game; node: RealmNode; here: boolean; flat: boolean; says: string; onOpen: () => void }) {
   const st = nodeState(game, node);
+  const pos = useMemo(
+    () => (flat ? undefined : { left: `${((mapX(node) - CARD_W / 2) / MAP_W) * 100}%`, top: `${(mapY(node) / MAP_H) * 100}%`, width: `${(CARD_W / MAP_W) * 100}%` }),
+    [flat, node],
+  );
+  const status = st === 'cleared' ? 'Cleared' : st === 'open' ? 'Open' : 'Sealed';
   return (
-    <button className={`hung-card ${st}`} onClick={onOpen} onFocus={onFocus} aria-label={`${node.name}: ${node.discipline}${st === 'sealed' ? ', sealed' : st === 'cleared' ? ', cleared' : ''}`}>
-      <CircleCard node={node} sealed={st === 'sealed'} />
-      <span className="plaque">
-        <span className="plaque-name">{node.name}</span>
-        <span className="plaque-sub">{st === 'sealed' ? 'Sealed' : node.discipline}</span>
-      </span>
-      {st === 'cleared' && (
-        <span className="cleared-seal" aria-hidden="true">
-          <Icon name="check" size={16} />
+    <div className={`stop ${st} ${here ? 'here' : ''}`} style={pos}>
+      <button className="stop-btn" onClick={onOpen} aria-label={`${node.name}: ${node.discipline}${st === 'open' ? '' : `, ${status.toLowerCase()}`}`}>
+        <CircleCard node={node} state={st} here={here} />
+        <span className="stop-label">
+          <b>
+            {node.numeral} · {node.name}
+          </b>
+          <span>
+            {status} · {node.discipline}
+          </span>
         </span>
-      )}
-      <span className="sconce" aria-hidden="true" />
-    </button>
+      </button>
+      {says && <p className="bubble here-says">{spoken(says)}</p>}
+    </div>
   );
 }
 
-/** A card taken down from the wall: it flips over to show its trials. */
+/** A card picked up off the beard: it turns over to show its trials. */
 function Plate({ game, node, entering, onClose, onEnter }: { game: Game; node: RealmNode; entering: boolean; onClose: () => void; onEnter: (code: string) => void }) {
   const st = nodeState(game, node);
-  const trials = node.trials.map((c) => findTrial(c)).filter(Boolean) as TrialDef[];
   const soon = node.id === 'market' ? COMING_SOON : [];
-  const close = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    close.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const ref = useDialog<HTMLDivElement>(onClose);
 
   return (
-    <div className={`plate-backdrop ${entering ? 'entering' : ''}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`plate-backdrop ${entering ? 'entering' : ''}`} ref={ref} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="plate-card" aria-hidden="true">
+        <CircleCard node={node} state={st} />
+      </div>
       <section className="plate" role="dialog" aria-modal="true" aria-labelledby="plate-title">
-        <div className="plate-card">
-          <CircleCard node={node} sealed={st === 'sealed'} />
-        </div>
-        <div className="plate-body">
-          <button ref={close} className="plate-close" onClick={onClose} aria-label="Back to the hall">
-            <Icon name="close" size={18} />
-          </button>
-          <h2 id="plate-title">{node.name}</h2>
-          <p className="plate-arcana">
-            {node.numeral} · {node.card} · {node.discipline}
-          </p>
-          <p className="plate-teaser">{node.teaser}</p>
+        <button className="plate-close" onClick={onClose} aria-label="Close">
+          <Icon name="close" size={22} />
+        </button>
+        <h2 id="plate-title">{node.name}</h2>
+        <p className="plate-arcana">
+          {node.numeral} · {node.card} · {node.discipline}
+        </p>
+        <p className="plate-teaser">{node.teaser}</p>
 
-          {st === 'sealed' ? (
-            <div className="plate-sealed">
-              <Patch mood="sleep" size={64} />
-              <p>This Circle is still being forged. Its trials arrive in a future season.</p>
-              <a className="link-btn" href="https://github.com/NidhiIyer04/devtrials" target="_blank" rel="noreferrer">
-                Help build it <Icon name="branch" size={14} />
+        {st === 'sealed' ? (
+          <div className="plate-sealed">
+            <Patch mood="sleep" size={130} />
+            <div>
+              <p>Patch is asleep on this one. Its trials arrive in a future season.</p>
+              <a className="link-btn ink" href={REPO} target="_blank" rel="noreferrer">
+                Help build it
               </a>
             </div>
-          ) : (
-            <ul className="trial-list">
-              {trials.map((t) => {
-                const s = trialStatus(game, t);
-                return (
-                  <li key={t.id}>
-                    <button className={`trial-row ${s.key}`} onClick={() => onEnter(t.code)}>
-                      <span className="tr-code">{t.label}</span>
-                      <span className="tr-title">{t.title}</span>
-                      <span className="tr-meta">
-                        {t.skills.join(' · ')} · {t.minutes} min
-                      </span>
-                      <span className={`tr-status ${s.key}`}>{s.label}</span>
-                      <span className="tr-go">
-                        {s.key === 'new' ? 'Step in' : 'Return'} <Icon name="play" size={12} />
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-              {soon.map((s) => (
-                <li key={s.code}>
-                  <div className="trial-row locked" aria-disabled="true">
-                    <span className="tr-code">{/^\d+$/.test(s.code) ? `TRIAL_${s.code.padStart(3, '0')}` : 'BOSS'}</span>
-                    <span className="tr-title">{s.title}</span>
-                    <span className="tr-meta">{s.skills.join(' · ')}</span>
-                    <span className="tr-status locked">
-                      <Icon name="lock" size={12} /> Sealed
+          </div>
+        ) : (
+          <ul className="trial-list">
+            {nodeTrials(node).map((t: TrialDef) => {
+              const s = trialState(game, t);
+              return (
+                <li key={t.id} className="trial-row">
+                  <div className="tr-text">
+                    <b>{t.title}</b>
+                    <span>
+                      {t.label} · {t.skills.join(', ')} · {t.minutes} min
                     </span>
                   </div>
+                  <span className={`tag ${s === 'cleared' ? 'moss' : s === 'new' ? 'outline' : 'gold'}`}>{TRIAL_LABEL[s]}</span>
+                  <button className="btn red" onClick={() => onEnter(t.code)} aria-label={`${s === 'new' ? 'Step in' : 'Return'}: ${t.title}`}>
+                    {s === 'new' ? 'Step in' : 'Return'}
+                  </button>
                 </li>
-              ))}
-            </ul>
-          )}
-        </div>
+              );
+            })}
+            {soon.map((s) => (
+              <li key={s.code} className="trial-row locked">
+                <div className="tr-text">
+                  <b>{s.title}</b>
+                  <span>
+                    {/^\d+$/.test(s.code) ? `TRIAL_${s.code.padStart(3, '0')}` : 'BOSS'} · {s.skills.join(', ')}
+                  </span>
+                </div>
+                <span className="sealed-note">
+                  <Icon name="lock" size={16} /> Sealed
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

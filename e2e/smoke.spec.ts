@@ -8,7 +8,7 @@ function watchErrors(page: Page) {
 }
 
 async function enterPotionShop(page: Page) {
-  await page.getByRole('button', { name: 'Walk the gallery' }).click();
+  await page.getByRole('button', { name: 'Climb the beard' }).click();
   await page.getByRole('button', { name: /^The Market District/ }).click();
   await page.getByRole('button', { name: /The Potion Shop/ }).click();
 }
@@ -52,13 +52,45 @@ test('cannot sell what is not there', () => {
   expect(errors).toEqual([]);
 });
 
-test('the gallery fits a phone screen', async ({ page }) => {
+test('breaking the same thing twice makes Sage erupt, and you can get back to work', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./');
+  await enterPotionShop(page);
+  await page.getByRole('button', { name: 'inventory.js', exact: true }).first().click();
+  const editor = page.locator('.cm-content');
+  const setFile = async (from: string, to: string) => {
+    const text = (await editor.locator('.cm-line').allInnerTexts()).map((l) => (l === '\n' ? '' : l)).join('\n');
+    expect(text).toContain(from);
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText(text.replace(from, to));
+    await page.getByRole('button', { name: 'Run tests' }).click();
+    await expect(page.getByRole('button', { name: 'Run tests' })).toBeEnabled();
+  };
+  await setFile('return shelves[potion] || 0;', 'return 0;');
+  await expect(page.locator('.trial-screen')).toHaveClass(/feels-furious/);
+  await expect(page.locator('.eruption')).toHaveCount(0);
+
+  await setFile('return 0;', 'return shelves[potion] || 0;');
+  await setFile('return shelves[potion] || 0;', 'return 0;');
+  await expect(page.getByRole('alertdialog')).toContainText('That WORKED a minute ago');
+  await page.getByRole('button', { name: 'Back to the code' }).click();
+  await expect(page.locator('.eruption')).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the Realm and the 75 fit a phone screen', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('./');
-  await page.getByRole('button', { name: 'Walk the gallery' }).click();
+  await page.getByRole('button', { name: 'Climb the beard' }).click();
   await expect(page.locator('.card-wall')).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  await page.getByRole('button', { name: 'The 75' }).click();
+  await expect(page.getByRole('heading', { name: 'The DevTrials 75' })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
 });
 
 test('if the editor file is gone after a deploy, the trial stays usable', async ({ page }) => {

@@ -8,28 +8,30 @@ import { tags } from '@lezer/highlight';
 
 const theme = EditorView.theme(
   {
-    '&': { backgroundColor: 'transparent', color: 'var(--text)', height: '100%' },
-    '.cm-content': { caretColor: 'var(--amber)', fontFamily: 'var(--mono)' },
-    '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.55' },
-    '.cm-gutters': { backgroundColor: 'transparent', color: '#4d535b', border: 'none' },
-    '.cm-activeLine': { backgroundColor: 'rgba(214,166,86,0.05)' },
-    '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--amber)' },
-    '&.cm-focused .cm-cursor': { borderLeftColor: 'var(--amber)' },
-    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: '#2c3a4a' },
-    '.cm-matchingBracket': { backgroundColor: '#2c3a4a', outline: 'none' },
-    '.cm-tooltip': { backgroundColor: 'var(--panel)', border: '1px solid var(--line)' },
+    '&': { backgroundColor: 'transparent', color: 'var(--cream)', height: '100%', fontSize: '14.5px' },
+    '&.cm-focused': { outline: 'none' },
+    '.cm-content': { caretColor: 'var(--moon)', fontFamily: 'var(--mono)', padding: '12px 0 40px' },
+    '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.58' },
+    '.cm-gutters': { backgroundColor: 'transparent', color: '#7fa596', border: 'none', paddingLeft: '8px' },
+    '.cm-activeLine': { backgroundColor: 'rgba(59,154,132,.18)' },
+    '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--moon)' },
+    '&.cm-focused .cm-cursor': { borderLeftColor: 'var(--moon)', borderLeftWidth: '2px' },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: '#24695d !important' },
+    '.cm-selectionMatch': { backgroundColor: '#1b6055' },
+    '&.cm-focused .cm-matchingBracket, .cm-matchingBracket': { backgroundColor: '#24695d', outline: 'none' },
+    '.cm-tooltip': { backgroundColor: 'var(--p1)', border: '2px solid var(--p4)', borderRadius: '8px' },
+    '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'var(--moss)', color: '#06201d' },
+    '.cm-panels': { backgroundColor: 'var(--p1)', color: 'var(--cream)' },
   },
   { dark: true },
 );
 
 const highlight = HighlightStyle.define([
-  { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: '#c79bd1' },
-  { tag: [tags.string, tags.special(tags.string)], color: '#a9c48a' },
-  { tag: [tags.number, tags.bool, tags.null], color: '#d6a656' },
-  { tag: [tags.comment, tags.lineComment, tags.blockComment], color: '#6c7178', fontStyle: 'italic' },
-  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: '#7aa2c7' },
-  { tag: [tags.propertyName], color: '#cfc7b6' },
-  { tag: [tags.operator, tags.punctuation], color: '#9aa0a6' },
+  { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: '#ff8f73' },
+  { tag: [tags.string, tags.special(tags.string)], color: '#fbe9a6' },
+  { tag: [tags.number, tags.bool, tags.null], color: '#9fd8c0' },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment], color: '#8fb5a4' },
+  { tag: [tags.operator, tags.punctuation], color: '#cfe0cf' },
 ]);
 
 interface Props {
@@ -64,7 +66,7 @@ export function Editor({ path, content, readOnly, onSave, onDirty, saveRef }: Pr
       doc: content,
       extensions: [
         basicSetup,
-        javascript(),
+        path.endsWith('.js') ? javascript() : [],
         theme,
         syntaxHighlighting(highlight),
         EditorState.readOnly.of(readOnly),

@@ -353,7 +353,7 @@ export const potionShop: DebugTrial = {
     { text: 'Reproduce what customers reported', check: 'reproduce' },
     { text: 'Prove each bug with a failing test', check: 'proven' },
     { text: 'Fix the bugs without regressions', check: 'fixed' },
-    { text: 'ship when you are confident', check: 'shipped' },
+    { text: 'Ship when you are confident', check: 'shipped' },
   ],
   files: {
     'catalog.js': catalog,

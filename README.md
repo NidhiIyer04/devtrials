@@ -4,7 +4,7 @@
 
 **[Play it in your browser →](https://nidhiiyer04.github.io/devtrials/)** or [watch how it works](https://nidhiiyer04.github.io/devtrials/how/) in under two minutes.
 
-![The DevTrials gallery: tarot cards hung along a candle-lit hall](docs/screenshots/gallery.jpg)
+![DevTrials: Sage, a mountain in a red hat, whose beard is the road through the trials](docs/screenshots/home.jpg)
 
 DevTrials is an open-source engineering arena. Instead of solving isolated puzzles, you're dropped into a small, broken, unfamiliar codebase and have to work out what's wrong, the way real engineering works:
 
@@ -14,9 +14,15 @@ EXPLORE → INVESTIGATE → REPRODUCE → PROVE (write a failing test) → FIX �
 
 Nobody tells you what's broken. A fix only counts once a test proves the bug, and hidden regression checks catch anything you break along the way. When you ship, you get an engineering report: bugs found, proven and fixed, regressions, change size, and a timeline of how you worked.
 
-Your mentor is **Sage**, a small wandering wizard who lives in the terminal with Patch, a moth (the first computer bug on record was one). Sage keeps a ledger of everything you do, roasts the bug (never you), and never gives you the answer.
+Your mentor is **Sage**, a mountain with a red hat and a very long beard. You climb the beard. Sage teases, never gives you the answer, and has a temper: break something that worked and steam comes out; break it twice and the mountain erupts. The anger is always aimed at the bug, never at you, and if you're stuck Sage turns gentle.
 
-Every Circle of the Realm is a tarot card hung in a candle-lit gallery. Proving a bug turns a hidden card face-up. Practising on a day lights a candle on your streak.
+Every Circle of the Realm is a tarot card on the way up. Proving a bug turns the night to moonlight and a hidden card face-up. Practising on a day lights a lantern on your streak.
+
+![Sage erupting after a second regression](docs/screenshots/eruption.jpg)
+
+## The DevTrials 75
+
+A curated list of 75 trials across 16 topics that modern interviews ask for: git, debugging, testing, algorithms, machine coding, concurrency, performance, SQL, web and APIs, security, system design, working with AI, AI systems, puzzles, production, and customers. **Four can be played today**; the rest are planned, and the game says so. The reasoning is in [docs/interview-coverage.md](docs/interview-coverage.md).
 
 ![Proving a bug: a card turns over and names the test that proved it](docs/screenshots/proof.jpg)
 
@@ -62,6 +68,7 @@ npm test          # engine + trial-design tests
 npm run build     # production build in dist/
 npm run test:e2e  # browser smoke tests on the production build (uses your installed Chrome)
 npm run og        # redraw the link preview image, public/og.jpg
+npm run film      # remake the film at /how/ (needs ffmpeg, takes about 3 minutes)
 ```
 
 ### Project layout
@@ -71,8 +78,8 @@ src/
   engine/      runtime (module loader, test API, Flux/Aether), instrumentation, worker, evaluation
   trials/      trial content: code, hidden bugs, reference fixes, sealed tests
   game/        commands, Sage, progress, streak and saving
-  ui/          title, gallery, trial workspace, proof moment, drawn art (Sage, Patch, cards, candles)
-public/art/    card art (1909 Rider–Waite–Smith, public domain) until the illustrated set lands
+  ui/          title, Realm map, the 75, trial workspace, the big moments, and the drawn world (`drawings.ts`)
+public/art/    card art (1909 Rider–Waite–Smith, public domain) in the game's colours
 e2e/           browser smoke tests
 docs/          game design, design decisions, art style guide
 ```

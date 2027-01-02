@@ -1,18 +1,20 @@
-import { Suspense, lazy, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useRef, useState } from 'react';
 import { fmtTime, type Game } from '../game/game';
-import { isTestFile } from '../engine/paths';
 import { SEALED_PATH, type DebugTrial, type ExploreTrial, type PredictTrial, type TrialDef } from '../trials';
 import type { TrialProgress } from '../game/state';
-import { Typewriter } from './fx';
-import { Icon, Patch, Sage, type SagePose } from './art';
+import { Typewriter, spoken } from './fx';
+import { BeardTop, GateArt, Icon } from './art';
 import { EditorFailed, ErrorBoundary } from './ErrorBoundary';
+import { Eruption } from './Eruption';
 import { ProofMoment } from './ProofMoment';
 import { Terminal } from './Terminal';
 
 // CodeMirror is only downloaded when a trial is open.
 const Editor = lazy(() => import('./Editor').then((m) => ({ default: m.Editor })));
 
-type MobileTab = 'code' | 'case' | 'console' | 'files';
+type MobileTab = 'files' | 'code' | 'play' | 'console' | 'case';
+
+const TAB_NAME: Record<MobileTab, string> = { files: 'Files', code: 'Code', play: 'Gate', console: 'Console', case: 'Case' };
 
 export function TrialScreen({ game }: { game: Game }) {
   const t = game.trial!;
@@ -26,143 +28,185 @@ export function TrialScreen({ game }: { game: Game }) {
     saveRef.current?.();
     void game.execute(cmd);
   };
+  const editable = t.kind === 'debug' && Boolean(game.activeFile?.endsWith('.js'));
+  const tabs: MobileTab[] = t.kind === 'debug' ? ['files', 'code', 'console', 'case'] : ['files', 'code', 'play', 'console', 'case'];
+  const actions = t.kind === 'debug' && (
+    <div className="run-actions">
+      <button className="btn red" disabled={game.busy} onClick={() => run('run tests')}>
+        <Icon name="play" /> Run tests
+      </button>
+      <button className="btn moon" disabled={game.busy} onClick={() => run('ship')}>
+        <Icon name="flag" /> Ship
+      </button>
+    </div>
+  );
 
   return (
-    <div className={`screen trial-screen kind-${t.kind} mtab-${tab}`}>
-      <TrialHud game={game} t={t} p={p} onLeave={() => run('leave')} />
-      <div className="workspace">
-        <aside className="pane files-pane">
-          <FileTree
-            game={game}
-            t={t}
-            p={p}
-            onOpen={(f) => {
-              saveRef.current?.();
-              game.openFile(f);
-              setTab('code');
-            }}
-          />
-        </aside>
+    <div className={`screen trial-screen kind-${t.kind} mtab-${tab} feels-${game.sageMood}`}>
+      <div className="desk">
+        <TrialHud game={game} t={t} p={p} onLeave={() => run('leave')}>
+          {actions}
+        </TrialHud>
+        <div className="workspace">
+          <aside className="pane files-pane">
+            <FileTree
+              game={game}
+              t={t}
+              p={p}
+              onOpen={(f) => {
+                saveRef.current?.();
+                game.openFile(f);
+                setTab('code');
+              }}
+            />
+          </aside>
 
-        <section className="pane code-pane">
-          <div className="tabs" role="tablist">
-            {game.openTabs.map((f) => (
-              <div key={f} className={`tab ${f === game.activeFile ? 'active' : ''}`} role="tab" aria-selected={f === game.activeFile}>
-                <button className="tab-name" onClick={() => game.openFile(f, false)}>
-                  <FileIcon path={f} />
-                  {f.split('/').pop()}
-                  {f === game.activeFile && dirty && <span className="dirty-dot" title="Unsaved" />}
-                </button>
-                <button className="tab-x" onClick={() => game.closeTab(f)} aria-label={`Close ${f}`}>
-                  <Icon name="close" size={12} />
-                </button>
+          <div className="bench">
+            <section className="pane code-pane">
+              <div className="tabs">
+                {game.openTabs.map((f) => (
+                  <div key={f} className={`tab ${f === game.activeFile ? 'active' : ''}`}>
+                    <button className="tab-name" aria-current={f === game.activeFile || undefined} onClick={() => game.openFile(f, false)}>
+                      {f.split('/').pop()}
+                      {f === game.activeFile && dirty && <span className="dirty-dot" title="Unsaved" />}
+                    </button>
+                    <button className="tab-x" onClick={() => game.closeTab(f)} aria-label={`Close ${f}`}>
+                      <Icon name="close" size={13} />
+                    </button>
+                  </div>
+                ))}
+                <span className="tab-note">
+                  {!game.activeFile ? '' : !editable ? 'Read-only' : dirty ? (
+                    <button className="save-btn" onClick={() => saveRef.current?.()}>
+                      Save <kbd>Ctrl S</kbd>
+                    </button>
+                  ) : (
+                    'Saved'
+                  )}
+                </span>
               </div>
-            ))}
-          </div>
-          <div className="code-body">
-            {game.activeFile && p.files[game.activeFile] !== undefined ? (
-              <ErrorBoundary fallback={(error) => <EditorFailed error={error} />}>
-                <Suspense fallback={<div className="code-loading">Unrolling the scroll…</div>}>
-                  <Editor
-                    key={game.activeFile}
-                    path={game.activeFile}
-                    content={p.files[game.activeFile]}
-                    readOnly={t.kind !== 'debug' || !game.activeFile.endsWith('.js')}
-                    onSave={(f, c) => game.saveFile(f, c)}
-                    onDirty={setDirty}
-                    saveRef={saveRef}
-                  />
-                </Suspense>
-              </ErrorBoundary>
-            ) : (
-              <div className="code-empty">
-                <p>Pick a file from the tree to read it.</p>
+              <div className="code-body">
+                {game.activeFile && p.files[game.activeFile] !== undefined ? (
+                  <ErrorBoundary fallback={(error) => <EditorFailed error={error} />}>
+                    <Suspense fallback={<div className="code-empty">Unrolling the scroll…</div>}>
+                      <Editor
+                        key={game.activeFile}
+                        path={game.activeFile}
+                        content={p.files[game.activeFile]}
+                        readOnly={!editable}
+                        onSave={(f, c) => game.saveFile(f, c)}
+                        onDirty={setDirty}
+                        saveRef={saveRef}
+                      />
+                    </Suspense>
+                  </ErrorBoundary>
+                ) : (
+                  <div className="code-empty">Pick a file to read it.</div>
+                )}
               </div>
-            )}
-          </div>
-          <div className="code-bar">
-            <span className="path">{game.activeFile ?? ''}</span>
-            {t.kind === 'debug' && game.activeFile?.endsWith('.js') ? (
-              <button className="btn ghost small" disabled={!dirty} onClick={() => saveRef.current?.()}>
-                {dirty ? 'Save' : 'Saved'} <kbd>Ctrl S</kbd>
-              </button>
-            ) : (
-              <span className="muted small">read-only</span>
-            )}
-          </div>
-        </section>
+            </section>
 
-        <section className="pane console-pane">
-          <div className="pane-head">
-            <span>Console</span>
-            <span className="muted small">type `help` for every command</span>
-          </div>
-          <Terminal game={game} />
-        </section>
+            {t.kind === 'predict' && <PredictBoard game={game} t={t} p={p} run={run} />}
 
-        <aside className="pane case-pane">
-          <CaseBoard game={game} t={t} p={p} run={run} />
-        </aside>
+            <section className="pane console-pane">
+              <Instruments game={game} t={t} run={run} />
+              <Terminal game={game} />
+              {t.kind === 'debug' && (
+                <div className="gauges">
+                  <Gauge label="Flux" kind="flux" value={p.lastRun?.flux ?? 0} max={p.lastRun?.fluxBudget ?? 2_000_000} hint="Flux: the computational work your code did on the last run" />
+                  <Gauge label="Aether" kind="aether" value={p.lastRun?.aether ?? 0} max={p.lastRun?.aetherBudget ?? 500_000} hint="Aether: the memory your code allocated on the last run" />
+                </div>
+              )}
+            </section>
+          </div>
+
+          {t.kind === 'explore' && <ExploreBoard game={game} t={t} p={p} run={run} />}
+        </div>
       </div>
 
-      <ProofMoment game={game} />
+      <CaseBoard game={game} t={t} p={p} run={run} />
 
-      <nav className="mobile-tabs">
-        {(['files', 'code', 'console', 'case'] as MobileTab[]).map((m) => (
-          <button key={m} className={tab === m ? 'on' : ''} onClick={() => setTab(m)}>
-            {m === 'case' ? 'Case' : m[0].toUpperCase() + m.slice(1)}
+      {actions && <div className="phone-actions">{actions}</div>}
+      <nav className="mobile-tabs" aria-label="Panels">
+        {tabs.map((m) => (
+          <button key={m} className={tab === m ? 'on' : ''} aria-current={tab === m || undefined} onClick={() => setTab(m)}>
+            {m === 'play' && t.kind === 'predict' ? 'Predict' : TAB_NAME[m]}
           </button>
         ))}
       </nav>
+
+      <ProofMoment game={game} />
+      <Eruption game={game} onShowChanges={() => {
+        setTab('console');
+        run('diff');
+      }} />
     </div>
   );
 }
 
-// ───────────── HUD ─────────────
+// ───────────── top bar ─────────────
 
-function TrialHud({ game, t, p, onLeave }: { game: Game; t: TrialDef; p: TrialProgress; onLeave: () => void }) {
+function TrialHud({ game, t, p, onLeave, children }: { game: Game; t: TrialDef; p: TrialProgress; onLeave: () => void; children: React.ReactNode }) {
   const elapsed = game.elapsed();
-  const limit = t.minutes * 60_000;
-  const ratio = Math.min(1, elapsed / limit);
-  const over = elapsed > limit && !p.report;
-  const R = 15;
-  const C = 2 * Math.PI * R;
+  const over = elapsed > t.minutes * 60_000 && !p.report;
   return (
-    <header className="hud trial-hud">
-      <button className="hud-btn" onClick={onLeave} aria-label="Leave to the gallery">
-        <Icon name="back" size={15} /> Gallery
+    <header className="topbar trial-hud">
+      <button className="bar-btn" onClick={onLeave} aria-label="Leave to the Realm">
+        <Icon name="back" size={18} /> <span className="wide-only">Realm</span>
       </button>
-      <div className="hud-trial">
-        <span className="hud-code">{t.label}</span>
-        <span className="hud-name">{t.title}</span>
+      <h1>
+        {t.title} <span>{t.label}</span>
+      </h1>
+      <div className={`clock ${over ? 'over' : ''}`} title={`${t.minutes} minute target`}>
+        <Icon name="glass" size={18} /> {fmtTime(elapsed)}
+        <span className="wide-only"> / {t.minutes}:00</span>
       </div>
-      <div className="hud-stats">
-        <div className={`hourglass ${over ? 'over' : ''}`} title={`${t.minutes} minute target`}>
-          <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
-            <circle cx="19" cy="19" r={R} className="hg-track" />
-            <circle cx="19" cy="19" r={R} className="hg-fill" strokeDasharray={C} strokeDashoffset={C * (1 - ratio)} transform="rotate(-90 19 19)" />
-          </svg>
-          <span className="hg-time">{fmtTime(elapsed)}</span>
-        </div>
-        <div className="focus-pips" title={`Focus ${p.focus}/10 — hints cost Focus`}>
-          <span className="lbl">Focus</span>
-          <span className="pips">
-            {Array.from({ length: 10 }, (_, i) => (
-              <i key={i} className={i < p.focus ? 'on' : ''} />
-            ))}
-          </span>
-        </div>
+      <div className="focus-pips" role="img" aria-label={`Focus ${p.focus} of 10. Hints cost Focus.`} title={`Focus ${p.focus}/10. Hints cost Focus.`}>
+        <span>Focus</span>
+        {Array.from({ length: 10 }, (_, i) => (
+          <i key={i} className={i < p.focus ? 'on' : ''} />
+        ))}
       </div>
+      {children}
     </header>
   );
 }
 
-// ───────────── File tree ─────────────
-
-function FileIcon({ path }: { path: string }) {
-  const cls = isTestFile(path) ? 'fi test' : path.endsWith('.js') ? 'fi js' : path.startsWith('.') || path.includes('/.') ? 'fi hidden' : 'fi txt';
-  return <span className={cls} aria-hidden="true" />;
+function Instruments({ game, t, run }: { game: Game; t: TrialDef; run: (cmd: string) => void }) {
+  const tools: [string, string, string?][] =
+    t.kind === 'debug'
+      ? [
+          ...(t.logs ? [['Read logs', 'logs'] as [string, string]] : []),
+          ...Object.entries(t.scenarios ?? {}).map(([id, s]): [string, string, string] => [`Replay #${id}`, `reproduce ${id}`, s.description]),
+          ...Object.entries(t.inspect ?? {}).map(([id, s]): [string, string, string] => [`Inspect ${id}`, `inspect ${id}`, s.description]),
+          ['My changes', 'diff'],
+        ]
+      : t.kind === 'explore'
+        ? [
+            ['Read the history', 'git log'],
+            ['Look around', 'ls'],
+          ]
+        : [];
+  return (
+    <div className="instruments">
+      <h2>Console</h2>
+      {tools.map(([label, cmd, hint], i) => {
+        // Reported cases share one "Replay" label, so the row fits.
+        const [, id] = label.match(/^Replay (#.+)/) ?? [];
+        return (
+          <Fragment key={cmd}>
+            {id && !tools[i - 1]?.[0].startsWith('Replay') && <span className="tool-label">Replay</span>}
+            <button className="tool" aria-label={label} disabled={game.busy} onClick={() => run(cmd)} title={hint}>
+              {id ?? label}
+            </button>
+          </Fragment>
+        );
+      })}
+    </div>
+  );
 }
+
+// ───────────── File tree ─────────────
 
 function FileTree({ game, t, p, onOpen }: { game: Game; t: TrialDef; p: TrialProgress; onOpen: (f: string) => void }) {
   // Hidden files only appear once the player has found them (ls -a). Looking closer is part of the game.
@@ -182,10 +226,10 @@ function FileTree({ game, t, p, onOpen }: { game: Game; t: TrialDef; p: TrialPro
   }
   return (
     <div className="tree">
-      <div className="pane-head">
-        <span>{t.dir}/</span>
+      <div className="tree-head">
+        <h2>{t.dir}/</h2>
         {t.kind === 'debug' && (
-          <button className="btn ghost small" onClick={() => game.newTestFile()} title="Create a new test file">
+          <button className="tool" onClick={() => game.newTestFile()} title="Create a new test file">
             + test
           </button>
         )}
@@ -193,15 +237,14 @@ function FileTree({ game, t, p, onOpen }: { game: Game; t: TrialDef; p: TrialPro
       <ul>
         {[...groups.entries()].map(([dir, list]) => (
           <li key={dir || '.'}>
-            {dir && <div className="dir">▾ {dir}/</div>}
+            {dir && <div className="dir">{dir}/</div>}
             <ul className={dir ? 'nested' : ''}>
               {list.map((f) => {
                 const changed = t.files[f] === undefined ? 'new' : t.files[f] !== p.files[f] ? 'mod' : '';
                 return (
                   <li key={f}>
                     <button className={`file ${f === game.activeFile ? 'active' : ''} ${p.opened[f] ? 'read' : 'unread'}`} onClick={() => onOpen(f)}>
-                      <FileIcon path={f} />
-                      <span className="fname">{f.split('/').pop()}</span>
+                              <span className="fname">{f.split('/').pop()}</span>
                       {changed && <span className={`badge ${changed}`}>{changed === 'new' ? 'N' : 'M'}</span>}
                     </button>
                   </li>
@@ -215,269 +258,77 @@ function FileTree({ game, t, p, onOpen }: { game: Game; t: TrialDef; p: TrialPro
   );
 }
 
-// ───────────── Case board ─────────────
+// ───────────── the case board, written on Sage's beard ─────────────
 
 function CaseBoard({ game, t, p, run }: { game: Game; t: TrialDef; p: TrialProgress; run: (cmd: string) => void }) {
-  const [briefOpen, setBriefOpen] = useState(p.commands < 3);
-  const doneCount = t.objectives.filter((o) => game.objectiveDone(o.check, t, p)).length;
+  const [briefOpen, setBriefOpen] = useState(t.kind !== 'debug' || p.commands < 3);
+  const done = t.objectives.map((o) => game.objectiveDone(o.check, t, p));
   return (
-    <div className="caseboard">
-      <section className="card brief-card">
-        <button className="card-head" onClick={() => setBriefOpen((o) => !o)} aria-expanded={briefOpen}>
-          <span className="card-title">The brief</span>
-          <span className="chev">{briefOpen ? '−' : '+'}</span>
-        </button>
-        <h2>{t.title}</h2>
-        <div className="chips">
-          <span className="chip">{t.circle}</span>
-          <span className="chip">{t.difficulty}</span>
-          {t.skills.map((s) => (
-            <span key={s} className="chip">
-              {s}
-            </span>
-          ))}
-        </div>
-        {briefOpen && (
-          <div className="brief">
-            {t.brief.map((l, i) => (l ? <p key={i}>{l}</p> : null))}
-          </div>
-        )}
-      </section>
-
-      <section className="card">
-        <div className="card-title">
-          Objectives <span className="muted">{doneCount}/{t.objectives.length}</span>
-        </div>
-        <ol className="quests">
-          {t.objectives.map((o) => {
-            const done = game.objectiveDone(o.check, t, p);
-            return (
-              <li key={o.text} className={done ? 'done' : ''}>
-                <span className="qmark" aria-hidden="true">
-                  {done && <Icon name="check" size={12} />}
-                </span>
-                <span>{o.text}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      {t.kind === 'debug' && <DebugBoard game={game} t={t} p={p} run={run} />}
-      {t.kind === 'explore' && <ExploreBoard game={game} t={t} p={p} run={run} />}
-      {t.kind === 'predict' && <PredictBoard game={game} t={t} p={p} run={run} />}
-
-      <SagePanel game={game} t={t} p={p} run={run} />
-    </div>
-  );
-}
-
-function Gauge({ label, value, max, kind, hint }: { label: string; value: number; max: number; kind: string; hint: string }) {
-  // Log scale: honest runs use a tiny fraction of the budget, so a linear bar would always look empty.
-  const ratio = value <= 0 ? 0 : Math.min(1, Math.log10(value + 1) / Math.log10(max + 1));
-  return (
-    <div className={`gauge ${kind}`} title={hint}>
-      <div className="gauge-head">
-        <span>{label}</span>
-        <span className="muted">{value.toLocaleString('en-US')}</span>
+    <aside className="case-pane" aria-label="Sage and the case">
+      <div className="case-face" key={game.sageMood}>
+        <BeardTop mood={game.sageMood} />
       </div>
-      <div className="gauge-track">
-        <div className="gauge-fill" style={{ width: `${ratio * 100}%` }} />
-      </div>
-    </div>
-  );
-}
+      <div className="case-notes">
+        <SagePanel game={game} t={t} p={p} run={run} />
 
-function DebugBoard({ game, t, p, run }: { game: Game; t: DebugTrial; p: TrialProgress; run: (cmd: string) => void }) {
-  const shipped = Boolean(p.report);
-  const ids = [...new Set([...p.proven, ...p.fixed])];
-  const total = shipped ? t.bugs.length : null;
-  const busy = game.busy;
-  return (
-    <>
-      <section className="card actions-card">
-        <button className="btn primary" disabled={busy} onClick={() => run('run tests')}>
-          <Icon name="play" size={13} /> Run tests
-        </button>
-        <button className="btn ship" disabled={busy} onClick={() => run('ship')}>
-          <Icon name="flag" size={14} /> Ship
-        </button>
-        <button className="btn ghost" disabled={busy} onClick={() => game.newTestFile()}>
-          <Icon name="plus" size={14} /> New test
-        </button>
-      </section>
-
-      <section className="card">
-        <div className="card-title">
-          Evidence <span className="muted">{total === null ? `${ids.length} found · ? hidden` : `${ids.length}/${total}`}</span>
-        </div>
-        {ids.length === 0 ? (
-          <p className="muted small empty">
-            No anomalies proven yet. Write a test that fails on the broken code, then run the tests.
-          </p>
-        ) : (
-          <div className="evidence">
-            {ids.map((id, i) => {
-              const bug = t.bugs.find((b) => b.id === id);
-              const proven = p.proven.includes(id);
-              const fixed = p.fixed.includes(id);
-              return (
-                <div key={id} className={`ev ${fixed ? 'fixed' : ''} ${proven ? 'proven' : 'unproven'}`}>
-                  <div className="ev-top">
-                    <span className="ev-num">Anomaly {String(i + 1).padStart(2, '0')}</span>
-                    <span className="ev-tags">
-                      {proven && <span className="tag proven">Proven</span>}
-                      {fixed && <span className="tag fixed">Fixed</span>}
-                    </span>
-                  </div>
-                  <div className="ev-body">
-                    {shipped && bug ? bug.title : p.provenBy?.[id] ? <>Witness: “{p.provenBy[id]}”</> : 'Fixed, but no test proves it yet.'}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
         {p.regressions.length > 0 && (
-          <div className="regressions">
-            <div className="reg-title"><Icon name="warn" size={13} /> {p.regressions.length} regression{p.regressions.length > 1 ? 's' : ''}</div>
+          <section className="note regressions">
+            <h3>
+              Broken by your changes <span>{p.regressions.length === 1 ? '1 regression' : `${p.regressions.length} regressions`}</span>
+            </h3>
             {p.regressions.slice(0, 4).map((r) => (
-              <div key={r} className="reg">
-                {r}
+              <div key={r} className="ev bad">
+                <div className="ev-top">
+                  <b>{r}</b>
+                  <span className="tag deep">Regression</span>
+                </div>
+                <p>This worked before you changed the code.</p>
               </div>
             ))}
-          </div>
+          </section>
         )}
-      </section>
 
-      <section className="card">
-        <div className="card-title">Instruments</div>
-        <div className="tools">
-          {t.logs && (
-            <button className="tool" disabled={busy} onClick={() => run('logs')}>
-              <Icon name="scroll" size={14} /> Read logs
-            </button>
-          )}
-          {Object.entries(t.scenarios ?? {}).map(([id, s]) => (
-            <button key={id} className="tool" disabled={busy} onClick={() => run(`reproduce ${id}`)} title={s.description}>
-              <Icon name="replay" size={14} /> Replay #{id}
-            </button>
-          ))}
-          {Object.entries(t.inspect ?? {}).map(([id, s]) => (
-            <button key={id} className="tool" disabled={busy} onClick={() => run(`inspect ${id}`)} title={s.description}>
-              <Icon name="eye" size={14} /> Inspect {id}
-            </button>
-          ))}
-          <button className="tool" disabled={busy} onClick={() => run('diff')}>
-            <Icon name="diff" size={14} /> My changes
-          </button>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-title">
-          Last run{' '}
-          {p.lastRun && (
-            <span className="muted">
-              {p.lastRun.passed} passed · {p.lastRun.failed} failed
+        <section className="note">
+          <h3>
+            Objectives{' '}
+            <span>
+              {done.filter(Boolean).length}/{done.length}
             </span>
-          )}
-        </div>
-        <Gauge label="Flux" kind="flux" value={p.lastRun?.flux ?? 0} max={p.lastRun?.fluxBudget ?? 2_000_000} hint="Flux: the computational work your code did" />
-        <Gauge label="Aether" kind="aether" value={p.lastRun?.aether ?? 0} max={p.lastRun?.aetherBudget ?? 500_000} hint="Aether: the memory your code allocated" />
-      </section>
-    </>
-  );
-}
+          </h3>
+          <ol className="quests">
+            {t.objectives.map((o, i) => (
+              <li key={o.text} className={done[i] ? 'done' : ''}>
+                <span className="qmark" aria-hidden="true">
+                  {done[i] && <Icon name="check" size={13} />}
+                </span>
+                <span>
+                  {o.text}
+                  {done[i] && <span className="sr-only"> (done)</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-function ExploreBoard({ game, t, p, run }: { game: Game; t: ExploreTrial; p: TrialProgress; run: (cmd: string) => void }) {
-  const [phrase, setPhrase] = useState('');
-  const wrong = p.events.filter((e) => e.text.startsWith('tried passphrase')).length;
-  return (
-    <>
-      <section className={`card lock-card ${p.unlocked ? 'open' : ''} ${wrong ? 'tried' : ''}`} key={wrong}>
-        <div className="lock-art" aria-hidden="true">
-          <div className="door left" />
-          <div className="door right" />
-          <div className="keyhole">{p.unlocked ? <Patch mood="found" size={44} /> : <Icon name="lock" size={26} />}</div>
-        </div>
-        {p.unlocked ? (
-          <p className="ok center">The gate stands open.</p>
-        ) : (
-          <form
-            className="lock-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (phrase.trim()) run(`unlock ${phrase}`);
-            }}
-          >
-            <input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Speak the passphrase…" aria-label="Passphrase" autoComplete="off" spellCheck={false} />
-            <button className="btn primary" disabled={game.busy}>
-              Unlock
+        {t.kind === 'debug' && <Evidence game={game} t={t} p={p} />}
+
+        <section className="note brief">
+          <h3>
+            <button onClick={() => setBriefOpen((o) => !o)} aria-expanded={briefOpen}>
+              The brief <span aria-hidden="true">{briefOpen ? '−' : '+'}</span>
             </button>
-          </form>
-        )}
-      </section>
-      <section className="card">
-        <div className="card-title">Instruments</div>
-        <div className="tools">
-          <button className="tool" onClick={() => run('git log')}>
-            <Icon name="branch" size={14} /> Read the history
-          </button>
-          <button className="tool" onClick={() => run('ls')}>
-            <Icon name="search" size={14} /> Look around
-          </button>
-        </div>
-        <p className="muted small">{t.commits.length} commits in this repository. Not everything is in the tree.</p>
-      </section>
-    </>
+          </h3>
+          {briefOpen && t.brief.map((l, i) => (l ? <p key={i}>{l}</p> : null))}
+          {briefOpen && (
+            <p className="muted">
+              {t.circle} · {t.difficulty} · {t.skills.join(', ')}
+            </p>
+          )}
+        </section>
+        {t.kind === 'explore' && <p className="muted">{t.commits.length} commits in this repository. Not everything is in the tree.</p>}
+      </div>
+    </aside>
   );
-}
-
-function PredictBoard({ game, t, p, run }: { game: Game; t: PredictTrial; p: TrialProgress; run: (cmd: string) => void }) {
-  const [vals, setVals] = useState<string[]>(() => t.expected.map(() => ''));
-  const ready = vals.every((v) => v.trim());
-  return (
-    <section className="card predict-card">
-      <div className="card-title">Your prediction</div>
-      <p className="muted small">What will {t.scriptFile} print? One line per box. No running it first.</p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ready) run(`predict ${vals.map((v) => v.trim()).join(' | ')}`);
-        }}
-      >
-        {vals.map((v, i) => (
-          <label key={i} className="pline">
-            <span className="pnum">{i + 1}</span>
-            <input
-              value={v}
-              onChange={(e) => setVals(vals.map((x, j) => (j === i ? e.target.value : x)))}
-              aria-label={`Line ${i + 1}`}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </label>
-        ))}
-        <div className="row">
-          <button className="btn primary" disabled={!ready || game.busy}>
-            Seal prediction
-          </button>
-          <button type="button" className="btn ghost" disabled={!p.predicted || game.busy} onClick={() => run(`run ${t.scriptFile}`)} title={p.predicted ? '' : 'Predict first'}>
-            <Icon name="play" size={13} /> Run it
-          </button>
-        </div>
-      </form>
-    </section>
-  );
-}
-
-function poseFor(event: string | null): SagePose {
-  if (!event) return 'idle';
-  if (['regression', 'syntaxError', 'fluxExceeded', 'timeout', 'predictWrong', 'unlockWrong', 'shipNothing', 'testDeleted'].includes(event)) return 'facepalm';
-  if (['allFixed', 'shipPerfect', 'shipCleared', 'predictRight', 'unlockRight'].includes(event)) return 'cheer';
-  if (['bugProven', 'bugFixed', 'gitFound', 'firstTestWritten'].includes(event)) return 'cast';
-  return 'idle';
 }
 
 function SagePanel({ game, t, p, run }: { game: Game; t: TrialDef; p: TrialProgress; run: (cmd: string) => void }) {
@@ -485,38 +336,144 @@ function SagePanel({ game, t, p, run }: { game: Game; t: TrialDef; p: TrialProgr
   const lastHint = p.hintsUsed > 0 ? t.hints[p.hintsUsed - 1] : null;
   const next = t.hints[p.hintsUsed];
   return (
-    <section className="card sage-card">
-      <div className="sage-row">
-        <div className="sage-portrait" key={game.sageBeat}>
-          <Sage pose={poseFor(game.sageEvent)} size={78} />
-          <Patch className="patch-perch" size={30} mood={game.sageEvent === 'bugProven' ? 'found' : 'flutter'} />
-        </div>
-        <div className="sage-text">
-          <div className="who">Sage</div>
-          {game.sageSays ? <Typewriter key={game.sageBeat} text={game.sageSays} /> : <span className="muted">…</span>}
-        </div>
-      </div>
+    <section className="sage-panel">
+      <p className="sage-line" aria-live="polite">
+        {game.sageSays ? <Typewriter key={game.sageBeat} text={spoken(game.sageSays)} /> : '…'}
+      </p>
       {lastHint && (
         <div className="hint-scroll">
-          <span className="kicker">{lastHint.level}</span>
-          <p>{lastHint.text}</p>
+          <b>{lastHint.level}</b>
+          <p>{lastHint.text.split('`').map((x, i) => (i % 2 ? <code key={i}>{x}</code> : x))}</p>
         </div>
       )}
-      <div className="row">
-        <button className="btn ghost small" disabled={!next || game.busy} onClick={() => run('hint')}>
+      <div className="hint-ask">
+        <button className="btn ink" disabled={!next || game.busy} onClick={() => run('hint')}>
           {next ? `Hint · −${next.cost} Focus` : 'No hints left'}
         </button>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(`ask sage ${q}`);
+            setQ('');
+          }}
+        >
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask Sage…" aria-label="Ask Sage" />
+        </form>
       </div>
-      <form
-        className="ask"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(`ask sage ${q}`);
-          setQ('');
-        }}
-      >
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask Sage something…" aria-label="Ask Sage" />
-      </form>
     </section>
+  );
+}
+
+function Evidence({ game, t, p }: { game: Game; t: DebugTrial; p: TrialProgress }) {
+  const shipped = Boolean(p.report);
+  const ids = [...new Set([...p.proven, ...p.fixed])];
+  return (
+    <section className="note evidence">
+      <h3>
+        Evidence <span>{shipped ? `${ids.length}/${t.bugs.length}` : `${ids.length} found · ? hidden`}</span>
+      </h3>
+      {ids.map((id, i) => {
+        const bug = t.bugs.find((b) => b.id === id);
+        return (
+          <div key={id} className="ev">
+            <div className="ev-top">
+              <b>Anomaly {String(i + 1).padStart(2, '0')}</b>
+              <span className="ev-tags">
+                {p.proven.includes(id) && <span className="tag gold">Proven</span>}
+                {p.fixed.includes(id) && <span className="tag moss">Fixed</span>}
+              </span>
+            </div>
+            <p>{shipped && bug ? bug.title : p.provenBy?.[id] ? <>Witness: “{p.provenBy[id]}”</> : 'Fixed, but no test proves it yet.'}</p>
+          </div>
+        );
+      })}
+      {!shipped && <p className="muted">Write a test that fails on the broken code to add {ids.length ? 'more' : 'the first one'}.</p>}
+      {!shipped && (
+        <button className="btn line-ink small" disabled={game.busy} onClick={() => game.newTestFile()}>
+          <Icon name="plus" /> New test
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Gauge({ label, value, max, kind, hint }: { label: string; value: number; max: number; kind: string; hint: string }) {
+  // Log scale: honest runs use a tiny fraction of the budget, so a linear bar would always look empty.
+  const ratio = value <= 0 ? 0 : Math.min(1, Math.log10(value + 1) / Math.log10(max + 1));
+  const full = value >= max;
+  return (
+    <div className={`gauge ${kind} ${full ? 'full' : ''}`} title={hint}>
+      <b>{label}</b>
+      <span className="gauge-track">
+        <span style={{ transform: `scaleX(${ratio})` }} />
+      </span>
+      <span>{full ? 'Overload' : value.toLocaleString('en-US')}</span>
+    </div>
+  );
+}
+
+// ───────────── the other kinds of trial ─────────────
+
+function ExploreBoard({ game, t, p, run }: { game: Game; t: ExploreTrial; p: TrialProgress; run: (cmd: string) => void }) {
+  const [phrase, setPhrase] = useState('');
+  const wrong = p.events.filter((e) => e.text.startsWith('tried passphrase')).length;
+  return (
+    <section className={`play-pane gate-pane ${p.unlocked ? 'open' : ''}`} aria-label={`${t.title}: the lock`}>
+      <div className={`gate-shake ${wrong ? 'tried' : ''}`} key={wrong}>
+        <GateArt />
+      </div>
+      {p.unlocked ? (
+        <p className="gate-open">The gate stands open.</p>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (phrase.trim()) run(`unlock ${phrase}`);
+          }}
+        >
+          <label htmlFor="passphrase">Passphrase</label>
+          <input id="passphrase" value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Speak the passphrase…" autoComplete="off" spellCheck={false} />
+          <button className="btn red" disabled={game.busy}>
+            Unlock the gate
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+const ORDINAL = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
+
+function PredictBoard({ game, t, p, run }: { game: Game; t: PredictTrial; p: TrialProgress; run: (cmd: string) => void }) {
+  const [vals, setVals] = useState<string[]>(() => t.expected.map(() => ''));
+  const ready = vals.every((v) => v.trim());
+  return (
+    <form
+      className="play-pane predict-pane"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) run(`predict ${vals.map((v) => v.trim()).join(' | ')}`);
+      }}
+    >
+      <h2>What will it print?</h2>
+      <p>One line per box. No running it first.</p>
+      <div className="plines">
+        {vals.map((v, i) => (
+          <label key={i}>
+            {ORDINAL[i] ?? i + 1} line
+            <input value={v} onChange={(e) => setVals(vals.map((x, j) => (j === i ? e.target.value : x)))} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          </label>
+        ))}
+      </div>
+      <div className="predict-go">
+        <button className="btn red" disabled={!ready || game.busy}>
+          Seal prediction
+        </button>
+        <button type="button" className="btn line-ink" disabled={!p.predicted || game.busy} onClick={() => run(`run ${t.scriptFile}`)}>
+          <Icon name="play" /> Run it
+        </button>
+        {!p.predicted && <span>Unlocks after you predict.</span>}
+      </div>
+    </form>
   );
 }
